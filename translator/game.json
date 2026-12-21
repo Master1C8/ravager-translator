@@ -1,0 +1,25 @@
+{
+  "id": "ravager",
+  "siteSlug": "ravager",
+  "title": "Ravager",
+  "shortTitle": "Ravager",
+  "translatorName": "Ravager Translator",
+  "sourceLanguage": "en",
+  "supportedVersions": [
+    "7.0.0a"
+  ],
+  "storageNamespace": "vnrevival.ravager",
+  "cacheDatabase": "vnrevival-ravager-cache",
+  "theme": {
+    "background": "#191a1d",
+    "surface": "#24272c",
+    "field": "#1b1e23",
+    "text": "#f3ebe0",
+    "muted": "#c4b9ae",
+    "border": "#5c5149",
+    "accent": "#d9a567",
+    "onAccent": "#191a1d",
+    "danger": "#ffada0",
+    "warning": "#f8d491"
+  }
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ravager Translator Guide</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0 auto; max-width: 43rem; padding: 2rem 1.5rem; background: #191a1d;
+           color: #f3ebe0; font: 1rem/1.55 system-ui, sans-serif; }
+    h1, h2 { line-height: 1.2; }
+    a { color: #f8d491; }
+    kbd { border: 1px solid #9c8d83; border-radius: .25rem; padding: .1rem .3rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Ravager Translator</h1>
+    <p>Real-time translation for Ravager 7.0.0a on native macOS and Windows x64.</p>
+    <h2>Start translating</h2>
+    <ol>
+      <li>Extract the translator ZIP and keep its files together.</li>
+      <li>Open Ravager Translator. On first launch, select the original <code>Ravager.app</code> or <code>Ravager.exe</code>.</li>
+      <li>Keep the game itself in English. Choose a target language in the translator panel inside Ravager.</li>
+      <li>Use Auto translate, or switch it off and press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> to translate the current screen. Choose English in the panel to restore original text.</li>
+    </ol>
+    <h2>Providers and glossary</h2>
+    <p>Google Translate works without an API key. To use an OpenAI-compatible service, choose the provider or enter its endpoint, add your key, and select a model. Eligible game text is sent to the selected provider.</p>
+    <p>The OpenAI-compatible mode applies relevant reviewed glossary entries. The included snapshot covers all 30 target languages and works when the site glossary is unavailable. Advanced settings let you add local terminology, view the glossary, or adjust the prompt.</p>
+    <h2>Reconnect or move the game</h2>
+    <p>Close the game and reopen the translator. If the remembered location is unavailable, select the matching original game again. Settings and the translation cache are local to the Ravager translator. The key is stored in the operating system credential store.</p>
+    <p><a href="https://vnrevival.fun/ru/games/ravager#translation-how-title">Ravager on VN Revival</a></p>
+  </main>
+</body>
+</html>

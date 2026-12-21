@@ -1,0 +1,6 @@
+/Ravager.app/
+/glossary-work/
+/translator/.build/
+/translator/dist/
+__pycache__/
+.DS_Store

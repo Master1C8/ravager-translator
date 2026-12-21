@@ -1,0 +1,1027 @@
+{
+  "sourceLocale": "en",
+  "entries": [
+    {
+      "id": "rav-player",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Ravager",
+      "meaning": "Male (he/him). The player dragon. Use second person in direct narration. Labels use the chosen name or the default Ravager."
+    },
+    {
+      "id": "rav-adeline",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Adeline",
+      "meaning": "She/her. The princess. Preserve Voice before her name is revealed."
+    },
+    {
+      "id": "rav-darja",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Darja",
+      "meaning": "She/her. The Excitable Woman before the name reveal."
+    },
+    {
+      "id": "rav-heloise",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Heloïse",
+      "meaning": "She/her. The Inquisitrix, including her succubus form."
+    },
+    {
+      "id": "rav-malice",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Malice",
+      "meaning": "She/her. The player dragon's daughter. Voice and Your daughter can precede a name in the speaker label."
+    },
+    {
+      "id": "rav-malagar",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Malagar",
+      "meaning": "He/him. The warlock. Preserve Man before identification."
+    },
+    {
+      "id": "rav-mother",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Mother",
+      "meaning": "Singular they/them in narration. The protean initially called Aberration. The title is also used for unrelated religious figures."
+    },
+    {
+      "id": "rav-valzira",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Valzira",
+      "meaning": "She/her. The Witch. A protean transformation can swap her speaker label with Issa's. Follow the actual referent."
+    },
+    {
+      "id": "rav-issa",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Issa",
+      "meaning": "Intersex kobold (he/him in ordinary narration). Initially labelled ??? or Feminine Kobold. Use the chosen name. Follow the actual referent during the swap with Valzira."
+    },
+    {
+      "id": "rav-mina",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Mina",
+      "meaning": "She/her. The Merchant before identification. Countess Mina is a conditional title."
+    },
+    {
+      "id": "rav-naho",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Naho",
+      "meaning": "She/her. The Wolfgirl before the name reveal."
+    },
+    {
+      "id": "rav-eburon",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Eburon",
+      "meaning": "He/him. The Wolfboy before the name reveal. Duke Eburon is a conditional title."
+    },
+    {
+      "id": "rav-marie-anne",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Marie-Anne",
+      "meaning": "She/her. The Farmgirl on the farmer route. A separate character also uses Farmgirl as a label."
+    },
+    {
+      "id": "rav-cuchilla",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Cuchilla",
+      "meaning": "She/her. Labelled Drunk at first and also called Cooch. Preserve the reveal and distinguish between the informal name and the full name."
+    },
+    {
+      "id": "rav-chanwe",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Chanwe",
+      "meaning": "She/her. The abbess of the Convent, initially labelled Voice."
+    },
+    {
+      "id": "rav-maelys",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Maëlys",
+      "meaning": "She/her. The Huntress. Fury is a transformed form. Darja uses the phonetic May-lee."
+    },
+    {
+      "id": "rav-sabetha",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Sabetha",
+      "meaning": "She/her. Sabi is her nickname. First Voice and First Thief precede her named label."
+    },
+    {
+      "id": "rav-inej",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Inej",
+      "meaning": "She/her. ’nej is a shortened address. Second Voice and Second Thief precede her named label."
+    },
+    {
+      "id": "rav-rhyll",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Rhyll",
+      "meaning": "He/him. Mercenary captain. Follow the current rank in Captain Rhyll or Commander Rhyll."
+    },
+    {
+      "id": "rav-herald",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Herald",
+      "meaning": "He/him. The court herald speaks in a formal register and addresses the monarch by the current title."
+    },
+    {
+      "id": "rav-chia",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Chia",
+      "meaning": "She/her. The recurring Handmaid. The Handmaid label is also used for a separate speaker."
+    },
+    {
+      "id": "rav-zizeryx",
+      "priority": "P0",
+      "category": "Character",
+      "term": "Žižeryx",
+      "meaning": "Intersex (it/its by explicit self-correction). Infernal envoy and High Chamberlain."
+    },
+    {
+      "id": "rav-balthorne",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Balthorne the Younger",
+      "meaning": "He/him. The Regent in Act I, often called simply Balthorne. Son of Balthorne the Elder."
+    },
+    {
+      "id": "rav-balthorne-elder",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Balthorne the Elder",
+      "meaning": "He/him. Founder of the Regency Council and father of Balthorne the Younger."
+    },
+    {
+      "id": "rav-enid",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Enid",
+      "meaning": "She/her. Initially labelled Commoner, a label shared with other people."
+    },
+    {
+      "id": "rav-hector",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Hector",
+      "meaning": "He/him. Drakesgard Commander. Rhyll holds the rank on a different route."
+    },
+    {
+      "id": "rav-rain",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Rain",
+      "meaning": "She/her. The nun called Rain. Preserve ordinary weather uses of rain."
+    },
+    {
+      "id": "rav-big-baz",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Big Baz",
+      "meaning": "He/him. The Mercenary when this named speaker is revealed."
+    },
+    {
+      "id": "rav-breaker",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Breaker",
+      "meaning": "He/him. The Scarred Kobold before the reveal. Often speaks in terse, simple clauses."
+    },
+    {
+      "id": "rav-celia",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Celia",
+      "meaning": "She/her. Princess Adeline's sister, initially labelled Noblewoman."
+    },
+    {
+      "id": "rav-katharen",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Katharen",
+      "meaning": "She/her. Baroness Katharen, initially a Noblewoman label."
+    },
+    {
+      "id": "rav-beatrix",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Beatrix",
+      "meaning": "She/her. The heiress, initially labelled Woman."
+    },
+    {
+      "id": "rav-petruk",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Petruk",
+      "meaning": "He/him. A kobold attendant who can command the horde. He sometimes uses his own name for first-person reference."
+    },
+    {
+      "id": "rav-grokkan",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Grokkan",
+      "meaning": "He/him. A successor in the shared Kobold slot. Uses his own name for first-person reference in his introduction."
+    },
+    {
+      "id": "rav-kralak",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Kralak",
+      "meaning": "He/him. A successor in the shared Kobold slot."
+    },
+    {
+      "id": "rav-durgok",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Durgok",
+      "meaning": "He/him. A later successor in the shared Kobold slot."
+    },
+    {
+      "id": "rav-boof",
+      "priority": "P1",
+      "category": "Character",
+      "term": "Boof",
+      "meaning": "He/him. Marie-Anne's wolf. Distinguish the name from the bark Boof!"
+    },
+    {
+      "id": "rav-tuhakka",
+      "priority": "P2",
+      "category": "Character",
+      "term": "Tuhakka",
+      "meaning": "The centaur tribe's dominant mare. Use the feminine form of the title."
+    },
+    {
+      "id": "rav-youth-omen",
+      "priority": "P2",
+      "category": "Character",
+      "term": "Youth",
+      "meaning": "He/him. The boy labelled Youth in the court omen scene."
+    },
+    {
+      "id": "rav-omen-mother",
+      "priority": "P2",
+      "category": "Character",
+      "term": "Woman",
+      "meaning": "She/her. The youth's mother in the omen scene. The Woman label is shared by unrelated speakers."
+    },
+    {
+      "id": "rav-realm",
+      "priority": "P0",
+      "category": "Place",
+      "term": "the Realm",
+      "meaning": "The kingdom under the dragon throne. The capital is Pale Rock."
+    },
+    {
+      "id": "rav-pale-rock",
+      "priority": "P0",
+      "category": "Place",
+      "term": "Pale Rock",
+      "meaning": "Capital of the Realm, initially The City in the travel menu."
+    },
+    {
+      "id": "rav-bastion",
+      "priority": "P0",
+      "category": "Place",
+      "term": "Bastion",
+      "meaning": "Highland trade city at a river junction. Originally labelled The Town."
+    },
+    {
+      "id": "rav-coldreach",
+      "priority": "P0",
+      "category": "Place",
+      "term": "Coldreach",
+      "meaning": "Mountain fortress guarding a pass. Initially Fortified Village."
+    },
+    {
+      "id": "rav-gutters-cove",
+      "priority": "P0",
+      "category": "Place",
+      "term": "Gutter's Cove",
+      "meaning": "Lowland harbour town, initially Fishing Village."
+    },
+    {
+      "id": "rav-dragonspine",
+      "priority": "P1",
+      "category": "Place",
+      "term": "Dragonspine",
+      "meaning": "Mountain range crossed by the Coldreach pass."
+    },
+    {
+      "id": "rav-hinterlands",
+      "priority": "P1",
+      "category": "Place",
+      "term": "Hinterlands",
+      "meaning": "Pastoral territory coreward of the Dragonspine."
+    },
+    {
+      "id": "rav-lowlands",
+      "priority": "P0",
+      "category": "Place",
+      "term": "the Lowlands",
+      "meaning": "Region containing Gutter's Cove, the Swamp and the Wildlands."
+    },
+    {
+      "id": "rav-highlands",
+      "priority": "P0",
+      "category": "Place",
+      "term": "the Highlands",
+      "meaning": "Region containing Bastion and the Farmsteads."
+    },
+    {
+      "id": "rav-mountains",
+      "priority": "P0",
+      "category": "Place",
+      "term": "the Mountains",
+      "meaning": "Region containing Coldreach and the Convent."
+    },
+    {
+      "id": "rav-convent",
+      "priority": "P1",
+      "category": "Place",
+      "term": "the Convent",
+      "meaning": "Mountain abbey, initially labelled Monastery."
+    },
+    {
+      "id": "rav-farmsteads",
+      "priority": "P1",
+      "category": "Place",
+      "term": "the Farmsteads",
+      "meaning": "Agricultural district between Bastion and the mountains."
+    },
+    {
+      "id": "rav-swamp",
+      "priority": "P1",
+      "category": "Place",
+      "term": "the Swamp",
+      "meaning": "Lowland territory associated with the Witch."
+    },
+    {
+      "id": "rav-wildlands",
+      "priority": "P1",
+      "category": "Place",
+      "term": "the Wildlands",
+      "meaning": "Lowland territory of the centaur tribe."
+    },
+    {
+      "id": "rav-peaks",
+      "priority": "P1",
+      "category": "Place",
+      "term": "Peaks",
+      "meaning": "Mountain travel destination and conquest route."
+    },
+    {
+      "id": "rav-sunken-temple",
+      "priority": "P0",
+      "category": "Place",
+      "term": "Sunken Temple",
+      "meaning": "Lowland lair option and site of contact with the proteans."
+    },
+    {
+      "id": "rav-ancient-spire",
+      "priority": "P0",
+      "category": "Place",
+      "term": "Ancient Spire",
+      "meaning": "Mountain lair option associated with Malagar."
+    },
+    {
+      "id": "rav-abandoned-mine",
+      "priority": "P0",
+      "category": "Place",
+      "term": "Abandoned Mine",
+      "meaning": "Highland lair option and site of contact with the Infernals."
+    },
+    {
+      "id": "rav-lair",
+      "priority": "P0",
+      "category": "Place",
+      "term": "lair",
+      "meaning": "The dragon's base at the selected site. Its facilities and captives are managed from the lair menu."
+    },
+    {
+      "id": "rav-palace",
+      "priority": "P1",
+      "category": "Place",
+      "term": "the Palace",
+      "meaning": "The royal residence in Pale Rock and the later home base."
+    },
+    {
+      "id": "rav-bathhouse",
+      "priority": "P1",
+      "category": "Place",
+      "term": "bathhouse",
+      "meaning": "Buildable lair facility used for bathing and visits."
+    },
+    {
+      "id": "rav-inferno",
+      "priority": "P0",
+      "category": "Place",
+      "term": "the Inferno",
+      "meaning": "Realm of the Infernals, ruled by the Burning King."
+    },
+    {
+      "id": "rav-fallen-lands",
+      "priority": "P1",
+      "category": "Place",
+      "term": "the Fallen Lands",
+      "meaning": "Infernal name for the lands to which Žižeryx is envoy."
+    },
+    {
+      "id": "rav-paling",
+      "priority": "P1",
+      "category": "Place",
+      "term": "the Paling",
+      "meaning": "Region beyond the Wildlands, on the frontier near the Midden Lands."
+    },
+    {
+      "id": "rav-midden-lands",
+      "priority": "P1",
+      "category": "Place",
+      "term": "the Midden Lands",
+      "meaning": "Foreign steppe region. Malagar cautions that the name may be unwelcome locally."
+    },
+    {
+      "id": "rav-welt",
+      "priority": "P1",
+      "category": "Place",
+      "term": "the Welt",
+      "meaning": "Foreign territory associated with excavation and alchemy. Capitalization distinguishes it from a welt on the skin."
+    },
+    {
+      "id": "rav-meadowdale",
+      "priority": "P1",
+      "category": "Place",
+      "term": "Meadowdale",
+      "meaning": "Farming township with an old quarry used by the Infernal embassy."
+    },
+    {
+      "id": "rav-flesh-garden",
+      "priority": "P1",
+      "category": "Place",
+      "term": "Flesh Garden",
+      "meaning": "Infernal site in the quarry near Meadowdale."
+    },
+    {
+      "id": "rav-garden-quarter",
+      "priority": "P1",
+      "category": "Place",
+      "term": "Garden Quarter",
+      "meaning": "District of Pale Rock where some of the capital's nobility reside."
+    },
+    {
+      "id": "rav-royal-road",
+      "priority": "P1",
+      "category": "Place",
+      "term": "Royal Road",
+      "meaning": "Named overland route used by travellers and traders."
+    },
+    {
+      "id": "rav-still-sea",
+      "priority": "P1",
+      "category": "Place",
+      "term": "Still Sea",
+      "meaning": "Sea along the route from Gutter's Cove toward the Paling."
+    },
+    {
+      "id": "rav-old-forest",
+      "priority": "P1",
+      "category": "Place",
+      "term": "Old Forest",
+      "meaning": "Forest beyond Bastion as seen from Pale Rock."
+    },
+    {
+      "id": "rav-chapel-most-faithful",
+      "priority": "P1",
+      "category": "Place",
+      "term": "Chapel of She Most Faithful",
+      "meaning": "Moon-faith chapel named for She Most Faithful."
+    },
+    {
+      "id": "rav-brink-eternity",
+      "priority": "P2",
+      "category": "Place",
+      "term": "Brink of Eternity",
+      "meaning": "Act VII save-location name on Malice's Cataclysm route."
+    },
+    {
+      "id": "rav-coreward",
+      "priority": "P1",
+      "category": "World term",
+      "term": "coreward",
+      "meaning": "Direction from the Realm toward the Hinterlands, opposed to paleward."
+    },
+    {
+      "id": "rav-paleward",
+      "priority": "P1",
+      "category": "World term",
+      "term": "paleward",
+      "meaning": "Setting-specific direction opposed to coreward, toward the Paling side of the Realm."
+    },
+    {
+      "id": "rav-drakesgard",
+      "priority": "P0",
+      "category": "Faction",
+      "term": "Drakesgard",
+      "meaning": "Military guard of the Realm. Use the established group name for both the corps and its members where the source does."
+    },
+    {
+      "id": "rav-hundred-companies",
+      "priority": "P0",
+      "category": "Faction",
+      "term": "the Hundred Companies",
+      "meaning": "Mercenary companies based in Gutter's Cove."
+    },
+    {
+      "id": "rav-swamp-rats",
+      "priority": "P1",
+      "category": "Faction",
+      "term": "the Swamp Rats",
+      "meaning": "A company specialising in ambushes."
+    },
+    {
+      "id": "rav-wolf-tribe",
+      "priority": "P0",
+      "category": "Faction",
+      "term": "the wolf tribe",
+      "meaning": "Wolf-folk horde associated with Naho and Eburon. Use the singular collective where the source does."
+    },
+    {
+      "id": "rav-kobold",
+      "priority": "P0",
+      "category": "Species",
+      "term": "kobold",
+      "meaning": "Species and horde. Capitalized Kobold also serves as a reusable speaker label, including for successive attendants."
+    },
+    {
+      "id": "rav-centaur",
+      "priority": "P1",
+      "category": "Species",
+      "term": "centaur",
+      "meaning": "Equine-bodied people of the Wildlands. Their tribe uses herd and herdmaster for its social structure."
+    },
+    {
+      "id": "rav-proteans",
+      "priority": "P0",
+      "category": "Faction",
+      "term": "proteans",
+      "meaning": "Shape-changing powers associated with Mother and the Sunken Temple."
+    },
+    {
+      "id": "rav-infernals",
+      "priority": "P0",
+      "category": "Faction",
+      "term": "Infernals",
+      "meaning": "People and forces of the Inferno, also described as demons. Keep named individuals distinct from the group."
+    },
+    {
+      "id": "rav-infernal-court",
+      "priority": "P1",
+      "category": "Faction",
+      "term": "the Infernal Court",
+      "meaning": "The Inferno's governing court, which can act against the Realm."
+    },
+    {
+      "id": "rav-naga",
+      "priority": "P0",
+      "category": "Species",
+      "term": "naga",
+      "meaning": "Malice's kind, associated with upheavals of reality. Use the species noun without replacing her name."
+    },
+    {
+      "id": "rav-elf",
+      "priority": "P1",
+      "category": "Species",
+      "term": "elf",
+      "meaning": "Heloïse, Valzira and Maëlys are elves. Use the specific role or name where known."
+    },
+    {
+      "id": "rav-firstblood",
+      "priority": "P1",
+      "category": "Species",
+      "term": "Firstblood Kobold",
+      "meaning": "A kobold of the dragon's brood. The label can refer to any of several young kobolds."
+    },
+    {
+      "id": "rav-pale-convocation",
+      "priority": "P0",
+      "category": "Faction",
+      "term": "the Pale Convocation",
+      "meaning": "The organisation to which the Inquisitrix answers, often shortened to the Convocation."
+    },
+    {
+      "id": "rav-frigid-order",
+      "priority": "P1",
+      "category": "Faction",
+      "term": "the Frigid Order",
+      "meaning": "Chanwe's religious order devoted to Lady Moon."
+    },
+    {
+      "id": "rav-regency-council",
+      "priority": "P1",
+      "category": "Faction",
+      "term": "the Regency Council",
+      "meaning": "Council established by Balthorne the Elder to govern in the king's absence."
+    },
+    {
+      "id": "rav-voidspeakers",
+      "priority": "P1",
+      "category": "Faction",
+      "term": "Voidspeakers",
+      "meaning": "Fervent followers associated with the revived protean faith. The term also appears lowercase."
+    },
+    {
+      "id": "rav-dracolyte",
+      "priority": "P1",
+      "category": "Title",
+      "term": "Dracolyte",
+      "meaning": "A devotee serving the dragon as a deity. The speaker label can refer to different members."
+    },
+    {
+      "id": "rav-inquisitrix",
+      "priority": "P0",
+      "category": "Title",
+      "term": "Inquisitrix",
+      "meaning": "Title of the Pale Convocation's agent for hostile and supernatural affairs. Heloïse holds it during the story."
+    },
+    {
+      "id": "rav-high-chamberlain",
+      "priority": "P1",
+      "category": "Title",
+      "term": "High Chamberlain",
+      "meaning": "Žižeryx's title at the Infernal Court."
+    },
+    {
+      "id": "rav-envoy",
+      "priority": "P1",
+      "category": "Title",
+      "term": "Envoy to the Fallen Lands",
+      "meaning": "Žižeryx's diplomatic title. The Envoy also appears as a speaker label in Act VII."
+    },
+    {
+      "id": "rav-lord-commander",
+      "priority": "P1",
+      "category": "Title",
+      "term": "Lord-Commander",
+      "meaning": "Command title of the Drakesgard. Use the current officeholder's name."
+    },
+    {
+      "id": "rav-count-provost",
+      "priority": "P1",
+      "category": "Title",
+      "term": "count-provost",
+      "meaning": "Noble charged with administering a quarter of Pale Rock."
+    },
+    {
+      "id": "rav-herdmaster",
+      "priority": "P1",
+      "category": "Title",
+      "term": "herdmaster",
+      "meaning": "Leader of the centaur herd."
+    },
+    {
+      "id": "rav-blessed-one",
+      "priority": "P1",
+      "category": "Title",
+      "term": "Blessed One",
+      "meaning": "Honorific used by Žižeryx for the player dragon."
+    },
+    {
+      "id": "rav-great-defiler",
+      "priority": "P1",
+      "category": "Title",
+      "term": "Great Defiler",
+      "meaning": "Infernal epithet for the player dragon in Act VII."
+    },
+    {
+      "id": "rav-lord-sun",
+      "priority": "P0",
+      "category": "Religion",
+      "term": "Lord Sun",
+      "meaning": "Deity of the old royal faith, associated with the dragon kings. The Sun can refer to the deity or the faith."
+    },
+    {
+      "id": "rav-lady-moon",
+      "priority": "P0",
+      "category": "Religion",
+      "term": "Lady Moon",
+      "meaning": "Moon deity, also Mother Moon, Moon Goddess or the Goddess in devotional context. Use she/her for the deity."
+    },
+    {
+      "id": "rav-all-tyrant",
+      "priority": "P1",
+      "category": "Religion",
+      "term": "All-Tyrant",
+      "meaning": "Infernal ruler's epithet. Burning King, All-Father and Great Enslaver carry different emphases."
+    },
+    {
+      "id": "rav-old-cults",
+      "priority": "P1",
+      "category": "Religion",
+      "term": "the Old Cults",
+      "meaning": "Older suppressed cults that can be restored through the protean faith route."
+    },
+    {
+      "id": "rav-she-most-faithful",
+      "priority": "P1",
+      "category": "Religion",
+      "term": "She Most Faithful",
+      "meaning": "She/her. The order's first devotee, whose name was offered to the Goddess. Preserve the devotional epithet."
+    },
+    {
+      "id": "rav-great-struggle",
+      "priority": "P1",
+      "category": "Religion",
+      "term": "the Great Struggle",
+      "meaning": "Mythic conflict between the Goddess and her Adversary in Chanwe's telling."
+    },
+    {
+      "id": "rav-cataclysm",
+      "priority": "P0",
+      "category": "Lore",
+      "term": "Cataclysm",
+      "meaning": "Reality-warping upheaval linked to naga in Malice's account. Multiple Cataclysms are discussed."
+    },
+    {
+      "id": "rav-words-of-power",
+      "priority": "P0",
+      "category": "Lore",
+      "term": "Words of Power",
+      "meaning": "Elven incantation that can bind beings of infernal nature. Preserve its named status."
+    },
+    {
+      "id": "rav-engine-of-creation",
+      "priority": "P1",
+      "category": "Lore",
+      "term": "Engine of Creation",
+      "meaning": "Malagar's named world-altering device in Act VII."
+    },
+    {
+      "id": "rav-purity-seal",
+      "priority": "P1",
+      "category": "Item",
+      "term": "purity seal",
+      "meaning": "A cloth emblem of religious chastity worn by Chanwe."
+    },
+    {
+      "id": "rav-sun-son",
+      "priority": "P1",
+      "category": "Wordplay",
+      "term": "Sun / Son",
+      "meaning": "The Envoy scene hinges on the spoken homophones Sun and son. Keep the deity and filial meanings distinct while preserving the audible ambiguity."
+    },
+    {
+      "id": "rav-wyrmling",
+      "priority": "P1",
+      "category": "Life stage",
+      "term": "wyrmling",
+      "meaning": "A newly hatched dragon. Earlier stage than young, juvenile and mature dragon on the Status screen."
+    },
+    {
+      "id": "rav-charm",
+      "priority": "P0",
+      "category": "Statistic",
+      "term": "Charm",
+      "meaning": "The dragon's personal influence or force of presence. Separate from Potency."
+    },
+    {
+      "id": "rav-strength",
+      "priority": "P0",
+      "category": "Statistic",
+      "term": "Strength",
+      "meaning": "The dragon's physical strength."
+    },
+    {
+      "id": "rav-potency",
+      "priority": "P0",
+      "category": "Statistic",
+      "term": "Potency",
+      "meaning": "The dragon's supernatural power, a distinct stat from Strength and Charm."
+    },
+    {
+      "id": "rav-cruelty",
+      "priority": "P0",
+      "category": "Statistic",
+      "term": "Cruelty",
+      "meaning": "Reputation for cruel acts. Tracked separately from Mercy."
+    },
+    {
+      "id": "rav-mercy",
+      "priority": "P0",
+      "category": "Statistic",
+      "term": "Mercy",
+      "meaning": "Reputation for merciful acts. Tracked separately from Cruelty."
+    },
+    {
+      "id": "rav-treasure",
+      "priority": "P0",
+      "category": "Statistic",
+      "term": "Treasure",
+      "meaning": "The dragon's personal hoard and spendable resource."
+    },
+    {
+      "id": "rav-prosperity",
+      "priority": "P0",
+      "category": "Statistic",
+      "term": "Prosperity",
+      "meaning": "The Realm's economic condition, separate from the dragon's Treasure."
+    },
+    {
+      "id": "rav-morale",
+      "priority": "P0",
+      "category": "Statistic",
+      "term": "morale",
+      "meaning": "Readiness or confidence of a military group. The Status screen calls the analogous measure power for supernatural allies."
+    },
+    {
+      "id": "rav-wounds",
+      "priority": "P1",
+      "category": "Statistic",
+      "term": "Wounds",
+      "meaning": "Current injury state of the dragon. Render descriptors as health states."
+    },
+    {
+      "id": "rav-tension",
+      "priority": "P1",
+      "category": "Mechanic",
+      "term": "Tension",
+      "meaning": "Act VI pressure from world and faction conditions. Tension above Gravitas reduces Prosperity. Malagar also uses tension for the opposition of Sun and Moon."
+    },
+    {
+      "id": "rav-blighted",
+      "priority": "P1",
+      "category": "Map state",
+      "term": "blighted",
+      "meaning": "Act VI reconquest state for territory under supernatural blight. Distinct from ordinary unconquered territory."
+    },
+    {
+      "id": "rav-horde",
+      "priority": "P0",
+      "category": "Mechanic",
+      "term": "horde",
+      "meaning": "A force rallied to the dragon. A hoard, by contrast, is the stockpile of treasure."
+    },
+    {
+      "id": "rav-lair-faction",
+      "priority": "P1",
+      "category": "Mechanic",
+      "term": "lair faction",
+      "meaning": "The supernatural ally tied to a lair route, such as the proteans, the Infernals or Malagar."
+    },
+    {
+      "id": "rav-empowered",
+      "priority": "P1",
+      "category": "Mechanic",
+      "term": "empowered",
+      "meaning": "State of a lair faction granted greater power. Empowerment and current allegiance are separate states."
+    },
+    {
+      "id": "rav-constabulary",
+      "priority": "P1",
+      "category": "Title",
+      "term": "constabulary",
+      "meaning": "Faction assigned to police the Realm."
+    },
+    {
+      "id": "rav-consort",
+      "priority": "P1",
+      "category": "Title",
+      "term": "consort",
+      "meaning": "The dragon's partner as a court or relationship role. Distinguish from the separate act of betrothal."
+    },
+    {
+      "id": "rav-betrothal",
+      "priority": "P1",
+      "category": "Mechanic",
+      "term": "betrothal",
+      "meaning": "Formal engagement to marry, which can be announced at court."
+    },
+    {
+      "id": "rav-war-council",
+      "priority": "P1",
+      "category": "Mechanic",
+      "term": "war council",
+      "meaning": "Military planning meeting and entry point for Act VI reconquest."
+    },
+    {
+      "id": "rav-dark-fantasy",
+      "priority": "P0",
+      "category": "Mode",
+      "term": "Dark Fantasy",
+      "meaning": "The tone preset with limited resources and consequences."
+    },
+    {
+      "id": "rav-power-fantasy",
+      "priority": "P0",
+      "category": "Mode",
+      "term": "Power Fantasy",
+      "meaning": "The tone preset advertised with limitless resources and reduced danger."
+    },
+    {
+      "id": "rav-streamer-mode",
+      "priority": "P0",
+      "category": "Mode",
+      "term": "Streamer Mode",
+      "meaning": "Content setting that disables NSFW material. Separate from the difficulty or tone preset."
+    },
+    {
+      "id": "rav-moon-friendly",
+      "priority": "P1",
+      "category": "Edition",
+      "term": "Ravager: Moon-Friendly Edition",
+      "meaning": "Separate safe-for-work edition."
+    },
+    {
+      "id": "rav-goofiness",
+      "priority": "P1",
+      "category": "Option",
+      "term": "Goofiness",
+      "meaning": "Content toggle for humour that can break immersion."
+    },
+    {
+      "id": "rav-goofiness-indicator",
+      "priority": "P1",
+      "category": "Option",
+      "term": "Goofiness Indicator",
+      "meaning": "Announces tagged humorous content. Separate from allowing that content."
+    },
+    {
+      "id": "rav-custom-names",
+      "priority": "P0",
+      "category": "Option",
+      "term": "Custom Names",
+      "meaning": "Setting for changing character names. Preserve the player's chosen names and rendered capitalization."
+    },
+    {
+      "id": "rav-options",
+      "priority": "P1",
+      "category": "Interface",
+      "term": "Options",
+      "meaning": "Current label of the settings menu. The older label is Preferences."
+    },
+    {
+      "id": "rav-self-voicing",
+      "priority": "P1",
+      "category": "Option",
+      "term": "Self-Voicing",
+      "meaning": "Accessibility feature for speaking interface and game text, with separate clipboard and debug options."
+    },
+    {
+      "id": "rav-text-pausing",
+      "priority": "P1",
+      "category": "Option",
+      "term": "Text Pausing",
+      "meaning": "Controls hard pauses inside text. Distinct from the wait between lines when autoplay is on."
+    },
+    {
+      "id": "rav-autoplay-wait",
+      "priority": "P1",
+      "category": "Option",
+      "term": "Autoplay Wait",
+      "meaning": "Delay before automatically advancing to the next line."
+    },
+    {
+      "id": "rav-gallery",
+      "priority": "P1",
+      "category": "Interface",
+      "term": "Gallery",
+      "meaning": "Scene collection and replay interface. Replays may use a character's actual or custom name."
+    },
+    {
+      "id": "rav-gravitas",
+      "priority": "P1",
+      "category": "Mechanic",
+      "term": "Gravitas",
+      "meaning": "Reputation-derived counterweight to Tension. Excess Tension lowers Prosperity."
+    },
+    {
+      "id": "rav-moonday",
+      "priority": "P1",
+      "category": "World term",
+      "term": "Moonday",
+      "meaning": "In-world occasion marked by a party on Darja’s route. Preserve it as a coined name."
+    },
+    {
+      "id": "rav-intersex-option",
+      "priority": "P1",
+      "category": "Option",
+      "term": "Intersex",
+      "meaning": "Content option used by the game for characters including Issa and Žižeryx. Separate from their pronoun and address choices."
+    }
+  ]
+}

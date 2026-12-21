@@ -1,0 +1,470 @@
+"""Display-only Ravager 7.0.0a adapter for Ren'Py 8.5.3."""
+from collections import OrderedDict
+from copy import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+from queue import Empty, Full, Queue
+import re
+import sys
+import threading
+import time
+from urllib.request import ProxyHandler, Request, build_opener
+import weakref
+
+MAX_JOBS = 48
+NAME_GLYPHS = {
+    code: chr(0xE001 + index) for index, code in enumerate(
+        ("zh", "zh-TW", "ja", "ko", "th", "hi", "ar", "fa", "he"))
+}
+CJK = re.compile(r"[\u1100-\u11ff\u2e80-\u312f\u3130-\u31ff\u3200-\u9fff\uac00-\ud7af\uf900-\ufaff\uff01-\uffee]+")
+CJK_FONTS = ("zh", "zh-TW", "ja", "ko")
+THAI = re.compile(r"[\u0e01-\u0e5b]+")
+DEVANAGARI = re.compile(r"[\u0900-\u097f]+")
+RTL = re.compile(r"[\u0590-\u08ff]+")
+# Ravager attaches inline character icons and a goofy-choice marker. Keep
+# these and Ren'Py presentation tags on the original display, outside jobs.
+FORMAT = re.compile(
+    r"({/?(?:b|i|u|s|plain|alt|noalt|color(?:=#[0-9a-fA-F]{3,8})?|size(?:=[+-]?\d+)?)}"
+    r"|{[#]goofy}|{image=inline:side [A-Za-z0-9_ -]{1,80}}"
+    r"|{(?:w|p|nw)(?:=\d+(?:\.\d+)?)?}|{fast})"
+)
+NAME_FIELDS = (
+    "nameBoof", "nameDrunk", "nameFangirl", "nameFarmer", "nameHunter",
+    "nameKobold", "nameNaga", "nameNaga2", "nameRegent", "nameTrader",
+    "nameTrap", "nameWolfgirl", "namepov", "titlepov", "titlepovFangirl",
+)
+NAME_SUBSTITUTION = re.compile(r"\[(" + "|".join(NAME_FIELDS) + r")(?:!([tcuql]+))?\]")
+PRIVATE_SCREENS = ("save", "load", "file_slots", "savegameName", "input", "history")
+
+
+def job_id(source):
+    return hashlib.sha256(source.encode("utf-8")).hexdigest()
+
+
+def segments(source, names=(), template=None):
+    # Keep unpredictable substitutions in the original display. For known
+    # names, prove that substituting the literal store values yields the
+    # resolved text, without evaluating a game expression a second time.
+    if template and "[" in template:
+        return None
+    keep = [FORMAT.pattern[1:-1]]
+    if names:
+        keep.append(r"(?<!\w)(?i:" + "|".join(re.escape(n) for n in names) + r")(?!\w)")
+    parts = re.split("(" + "|".join(keep) + ")", source)
+    if any(any(marker in part for marker in "{}[") for part in parts[::2]):
+        return None
+    return parts
+
+
+def name_segments(template, resolved, store):
+    def resolve(match):
+        field, conversion = match.groups()
+        value = getattr(store, field, None)
+        if not isinstance(value, str) or not value or any(c in value for c in "[]{}\n"):
+            return match[0]
+        conversion = conversion or ""
+        if "u" in conversion:
+            value = value.upper()
+        if "l" in conversion:
+            value = value.lower()
+        if "c" in conversion:
+            value = value[:1].capitalize() + value[1:]
+        return value
+
+    names = [resolve(match) for match in NAME_SUBSTITUTION.finditer(template)]
+    expected = NAME_SUBSTITUTION.sub(resolve, template)
+    if "[" in expected or resolved != expected:
+        return None
+    return segments(resolved, sorted(set(names), key=lambda part: (-len(part), part)))
+
+
+def assembled(parts, translations, typeset):
+    values = list(parts)
+    changed = False
+    for index in range(0, len(parts), 2):
+        source = parts[index]
+        core = source.strip()
+        if not core:
+            continue
+        translated = translations.get(job_id(core))
+        if not translated:
+            continue
+        if not isinstance(translated, str) or any(c in translated for c in "{}["):
+            return None
+        if translated.strip() and translated.strip() != core:
+            values[index] = source.replace(core, typeset(translated.strip()), 1)
+            changed = True
+    return "".join(values) if changed else None
+
+
+class NativeControls(object):
+    @property
+    def help_url(self):
+        guide = Path(__file__).resolve().with_name("USER-GUIDE.html")
+        if guide.is_file():
+            return guide.as_uri()
+        return "https://vnrevival.fun/ru/games/ravager#translation-how-title"
+
+    def open_help(self):
+        # The foreground game can hand off a fixed URL even during a model refresh.
+        if os.environ.get("VN_RAVAGER_OFFLINE_CHECK") == "1":
+            return False
+        try:
+            if sys.platform == "win32":
+                os.startfile(self.help_url)
+                return True
+            if sys.platform == "darwin":
+                import subprocess
+                return subprocess.call(["/usr/bin/open", self.help_url]) == 0
+        except (AttributeError, ImportError, OSError):
+            pass
+        return False
+
+    def __init__(self):
+        self.state = {}
+        self.pending = None
+        self.sequence = 0
+        self.position = None
+        self.moved = None
+        self.collapsed = False
+
+    def placement(self, width, height):
+        size = 52 if self.collapsed else 466
+        # Leave room for all connection controls when changing provider near an edge.
+        reserve = 52 if self.collapsed else min(690, height)
+        x, y = self.position or (width - size - 20, 20)
+        return max(0, min(x, width - size)), max(0, min(y, height - reserve))
+
+    def picker(self, field, anchor, width, height):
+        # The active button's bounds are in virtual screen pixels, even when
+        # the game window is scaled. Recompute on provider catalog refresh.
+        x, y, w, h = map(int, anchor)
+        items = [(code, caption) for code, caption in self.options(field)
+                 if caption and (code or field == "effort")]
+        selected = self.current(field)
+        index = next((i for i, entry in enumerate(items) if entry[0] == selected), 0)
+        row = 30
+        rows = max(1, min(8, len(items)))
+        box_height = rows * row + 8
+        w = min(w, width)
+        x = max(0, min(x, width - w))
+        below = y + h + 3
+        top = below if below + box_height <= height else y - box_height - 3
+        top = max(0, min(top, height - box_height))
+        start = max(0, min(index - rows // 2, len(items) - rows))
+        return (x, top), (w, box_height), items, row, start * row
+
+    def move(self, x, y):
+        self.position = (int(x), int(y))
+        self.moved = "%d,%d" % self.position
+        self.flush_move()
+
+    def flush_move(self):
+        if self.moved and self.state and not self.pending:
+            self.send("position", self.moved)
+            self.moved = None
+
+    def toggle(self):
+        self.collapsed = not self.collapsed
+
+    def enabled(self, field):
+        return bool(self.state) and not self.pending and not self.state.get("busy") and not (
+            self.state.get("disabled", {}).get(field, False))
+
+    def limit(self, field, fallback):
+        return self.state.get("limits", {}).get(field, fallback)
+
+    def submit_edit(self, field, payload):
+        # Ren'Py can end the interaction with a boolean instead of input text.
+        if not isinstance(payload, str):
+            return
+        if payload.strip() or field == "glossary":
+            self.send(field, payload)
+
+    def send(self, action, value=""):
+        if self.pending or not self.state:
+            return
+        self.sequence += 1
+        self.pending = {"id": self.sequence, "action": action, "value": value}
+
+    def update(self, packet):
+        state = packet.get("controls", {}) if packet else {}
+        changed = state != self.state
+        self.state = state
+        if self.position is None and state.get("position"):
+            saved = state["position"]
+            if isinstance(saved, str) and re.match(r"^[0-9]{1,5},[0-9]{1,5}\Z", saved):
+                self.position = tuple(map(int, saved.split(",")))
+        if self.pending and packet and packet.get("applied", 0) >= self.pending["id"]:
+            self.pending = None
+            changed = True
+        self.flush_move()
+        return changed
+
+    def label(self, key, fallback):
+        return self.state.get("labels", {}).get(key) or fallback
+
+    def current(self, key):
+        return self.state.get("current", {}).get(key, "")
+
+    def options(self, key):
+        return self.state.get("options", {}).get(key, [])
+
+    def selected_label(self, key, fallback):
+        value = self.current(key)
+        return next((label for code, label in self.options(key) if code == value), fallback)
+
+    def language_glyph(self, code):
+        return NAME_GLYPHS.get(code)
+
+    def typeset(self, value, language=None):
+        code = language or self.current("language")
+        face = code if code in CJK_FONTS else "zh"
+        for pattern, filename in (
+            (CJK, f"vn_ravager_{face}.otf"),
+            (THAI, "vn_ravager_th.ttf"),
+            (DEVANAGARI, "vn_ravager_hi.ttf"),
+            (RTL, "DejaVuSans.ttf"),
+        ):
+            value = pattern.sub(lambda match: f"{{font={filename}}}{match[0]}{{/font}}", value)
+        return value
+
+    def caption(self, value, language=None):
+        escaped = str(value).replace("{", "{{").replace("[", "[[")
+        return "{font=DejaVuSans.ttf}" + self.typeset(escaped, language) + "{/font}"
+
+
+# Known source labels for the variables the player can rename. All other
+# values of these variables are display-only and never sent to a provider.
+PUBLIC_NAMES = {
+    "nameBoof": ("Wolf", "Boof"),
+    "nameDrunk": ("Drunk", "Cuchilla", "Cooch"),
+    "nameFangirl": ("Excitable Woman", "Princess", "Darja"),
+    "nameFarmer": ("Farmgirl", "Marie-Anne"),
+    "nameHunter": ("Huntress", "Maëlys"),
+    "nameKobold": ("Kobold", "Petruk", "Grokkan", "Kralak", "Durgok", "Breaker"),
+    "nameNaga": ("Voice", "Malice"),
+    "nameNaga2": ("Voice", "Malice"),
+    "nameRegent": ("Regent", "Balthorne"),
+    "nameTrader": ("Merchant", "Mina"),
+    "nameTrap": ("???", "Feminine Kobold", "Issa"),
+    "nameWolfgirl": ("Wolfgirl", "Naho"),
+    "namepov": ("You", "Ravager"),
+    "titlepov": ("Master",),
+    "titlepovFangirl": (),
+}
+
+
+def private_names(store):
+    names = set()
+    for field, defaults in PUBLIC_NAMES.items():
+        value = getattr(store, field, None)
+        if isinstance(value, str) and value and value.casefold() not in {n.casefold() for n in defaults}:
+            names.add(value)
+    return sorted(names, key=lambda name: (-len(name), name))
+
+
+def translation_style(style, code):
+    result = style.copy()
+    result.shaper = "harfbuzz"
+    if code in ("ar", "fa", "he", "th"):
+        result.justify = False
+    if code in ("ar", "fa", "he"):
+        result.text_align = 1.0
+    return result
+
+
+def replace_queue(queue, value):
+    try:
+        queue.put_nowait(value)
+    except Full:
+        try:
+            queue.get_nowait()
+        except Empty:
+            pass
+        queue.put_nowait(value)
+
+
+def install(renpy):
+    url = os.environ["VN_RAVAGER_BRIDGE"]
+    token = os.environ["VN_RAVAGER_TOKEN"]
+    if (getattr(renpy, "vn_ravager_controls", None) is not None
+            or re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}/live/game", url) is None):
+        return
+
+    text_class = renpy.text.text.Text
+    original_render = text_class.render
+    character_class = renpy.character.ADVCharacter
+    original_prefix = character_class.prefix_suffix
+    visible = weakref.WeakKeyDictionary()
+    clones = weakref.WeakKeyDictionary()
+    interpolated = OrderedDict()
+    requests, responses = Queue(1), Queue(1)
+    active, translations = {}, {}
+    last_tick = last_rescan = 0.0
+    last_success = time.monotonic()
+    controls = NativeControls()
+
+    def prefix(character, thing, prefix_text, body, suffix):
+        resolved = original_prefix(character, thing, prefix_text, body, suffix)
+        if isinstance(resolved, str) and all(isinstance(part, str) for part in (prefix_text, body, suffix)):
+            template = prefix_text + body + suffix
+            if "[" in template:
+                parts = name_segments(template, resolved, renpy.store)
+                interpolated[resolved] = parts
+                interpolated.move_to_end(resolved)
+                if len(interpolated) > 1024:
+                    interpolated.popitem(last=False)
+        return resolved
+
+    def translated_view(text):
+        if (type(text) is not text_class or getattr(text, "tokenized", False)
+                or text.mask or not text.text or len(text.text) != 1 or not isinstance(text.text[0], str)):
+            return None
+        if renpy.game.preferences.language not in (None, "english", "en"):
+            return None
+        if any(renpy.get_screen(name) is not None for name in PRIVATE_SCREENS):
+            return None
+        if (not text.text_parameter or len(text.text_parameter) != 1
+                or not isinstance(text.text_parameter[0], str)):
+            return None
+        source = text.text[0]
+        # The narrator controls pauses, auto-forward and text reveal.
+        if len(source) > 3000 or text.start not in (None, 0) or (text.end is not None and text.end != len(source)):
+            return None
+        if source.startswith("{font=DejaVuSans.ttf}"):
+            # Our own overlay uses this prefix deliberately.
+            return None
+        template = text.text_parameter[0]
+        names = private_names(renpy.store)
+        if source in interpolated:
+            parts = interpolated[source]
+        elif "[" in template:
+            parts = name_segments(template, source, renpy.store)
+        else:
+            parts = segments(source, names)
+        if parts is None:
+            return None
+        # A third-party text filter may splice a custom name into another
+        # segment after interpolation. Drop the whole job if it still occurs.
+        if names and any(segments(part, names) != [part] for part in parts[::2]):
+            return None
+        category = "story" if text.start is not None else "ui"
+        jobs = {}
+        for part in parts[::2]:
+            part = part.strip()
+            if re.search(r"[A-Za-z]", part) and len(part) <= 2400:
+                key = job_id(part)
+                jobs[key] = {"id": key, "source": part, "category": category}
+        if not jobs:
+            return None
+        seen = time.monotonic()
+        active.update(jobs)
+        visible[text] = (seen, jobs)
+        code = controls.current("language")
+        if (not code or code == "en" or not controls.state.get("canTranslate")
+                or seen - last_success > 3 or text.slow is not False):
+            return None
+        pending = controls.pending
+        if pending and pending["action"] in (
+                "language", "provider", "model", "manualModel", "preset",
+                "endpoint", "auto", "prompt", "glossary", "clear", "resetPrompt"):
+            return None
+        translated = assembled(parts, translations, controls.typeset)
+        if not translated:
+            return None
+
+        entry = clones.get(text)
+        style_key = (code, text.style.prefix)
+        if entry is None or entry[:3] != (translated, text.style, style_key):
+            clone = copy(text)
+            clone.style = translation_style(text.style, code)
+            clone.text = [translated]
+            clone.start = clone.end = None
+            clone.slow_done = clone.slow_done_time = None
+            clone.dirty = True
+            entry = (translated, text.style, style_key, clone)
+            clones[text] = entry
+        return entry[3]
+
+    def render(text, width, height, st, at):
+        candidate = None
+        try:
+            candidate = translated_view(text)
+            if candidate is not None:
+                old_rtl = renpy.config.rtl
+                try:
+                    if controls.current("language") in ("ar", "fa", "he"):
+                        renpy.config.rtl = True
+                    return original_render(candidate, width, height, st, at)
+                except Exception:
+                    clones.pop(text, None)
+                finally:
+                    renpy.config.rtl = old_rtl
+        except (AttributeError, TypeError, UnicodeError, ValueError):
+            if candidate is not None:
+                clones.pop(text, None)
+        return original_render(text, width, height, st, at)
+
+    def worker():
+        client = build_opener(ProxyHandler({}))
+        while True:
+            snapshot = requests.get()
+            try:
+                request = Request(url, json.dumps(snapshot).encode("utf-8"), {
+                    "Content-Type": "application/json", "X-VNRevival-Token": token
+                })
+                with client.open(request, timeout=1) as response:
+                    packet = json.loads(response.read(1024 * 1024).decode("utf-8"))
+                replace_queue(responses, packet if isinstance(packet.get("translations"), dict) else None)
+            except (OSError, ValueError, AttributeError):
+                replace_queue(responses, None)
+
+    def tick():
+        nonlocal last_tick, last_success, last_rescan
+        now = time.monotonic()
+        if now - last_tick < 0.2:
+            return
+        last_tick = now
+        try:
+            packet = responses.get_nowait()
+        except Empty:
+            updated = translations if now - last_success < 3 else {}
+            if not updated and now - last_success >= 3 and controls.update(None):
+                renpy.restart_interaction()
+        else:
+            updated = packet["translations"] if packet else {}
+            if packet is not None:
+                last_success = now
+            if controls.update(packet):
+                renpy.restart_interaction()
+        changed = {key for key in set(translations) | set(updated) if translations.get(key) != updated.get(key)}
+        if changed:
+            translations.clear()
+            translations.update(updated)
+        rescan = now - last_rescan >= 0.8
+        if rescan:
+            last_rescan = now
+        for view, (seen, jobs) in list(visible.items()):
+            expired = now - seen > 1.8
+            if expired:
+                del visible[view]
+            else:
+                active.update(jobs)
+            if expired or rescan or changed.intersection(jobs):
+                renpy.redraw(view, 0)
+        prioritized = sorted(active.values(), key=lambda item: item["category"] != "story")
+        request = {"jobs": prioritized[:MAX_JOBS]}
+        if controls.pending:
+            request["command"] = controls.pending
+        replace_queue(requests, request)
+        active.clear()
+
+    renpy.vn_ravager_controls = controls
+    renpy.config.always_shown_screens.append("vn_ravager_overlay")
+    character_class.prefix_suffix = prefix
+    text_class.render = render
+    renpy.config.periodic_callbacks.append(tick)
+    threading.Thread(target=worker, name="vnrevival-translation", daemon=True).start()
