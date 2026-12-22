@@ -59,3 +59,14 @@ The rebuilt macOS 0.1.4 ZIP from `df5f414` was run on Apple silicon against the 
 Ravager 0.1.4 displayed a cached dialogue line in English before the asynchronous exchange returned and the native text reveal completed. The launcher now publishes a read-only view of the current automatic translation cache beside the temporary add-on directory. The adapter can render a fully cached reveal segment before its first translation job reaches the helper. The original text still drives reveal timing, pause transitions, and completion callbacks. Changes to the language, provider, and settings select a new cache scope, and clearing the cache removes its local display copy.
 
 The loopback fixture checks the first visible characters, intermediate reveal, completion, a cache miss, and cache invalidation. Native verification of 0.1.5 remains pending. The player's running game still uses 0.1.4.
+
+### VN Revival delivery for 0.1.5
+
+The regular catalog release and the share page were published on December 23, 2026. The public archives match source commit `ad1ddb94ce684a1c2e0f027657e58af4b374de5b`. Both were downloaded in full over HTTPS and matched the SHA-256 and size of the built packages.
+
+| Platform | VN Revival upload | Bytes | SHA-256 |
+| --- | --- | --- | --- |
+| Windows | 202 | 66,468,937 | `565d7ec35d943ef7dda3222a6034ede8cc72f9a9344a6ace144f49d4bc74deb2` |
+| macOS | 203 | 92,854,374 | `0723bab757639bcf819e25895bd31a1211eace613695d43ea603ac01e0bab668` |
+
+All 31 canonical pages showed the intended 0.1.5 changelog description and retained the 0.1.3 entry. All 186 published screenshot positions retained their previous images. The release evidence is in SiteForMods commit `67b315deca7a7f82da7f657198f8f6148bd283e8`. The public release panel will use that registry after an application deployment.
