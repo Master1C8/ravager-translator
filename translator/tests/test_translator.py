@@ -304,9 +304,12 @@ class EngineTests(unittest.TestCase):
                 self.slow = slow
                 self.slow_clock = False
                 self.layout = None
-                self.style = Style(prefix="idle_", font="anotherdanger.otf" if style_name(style) == ("game_menu_label_text",) else None)
+                self.style = Style(prefix="idle_", slow_cps=None,
+                                   font="anotherdanger.otf" if style_name(style) == ("game_menu_label_text",) else None)
 
             def render(self, width, height, st, at):
+                if self.slow is None:
+                    self.slow = bool(self.style.slow_cps)
                 result = self.text[0][:self.end]
                 if self.slow_clock:
                     self.layout = SimpleNamespace(width=width, height=height, max_time=len(result) / 4)
@@ -379,6 +382,20 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(paused.render(640, 100, 0, 0), first_segment)
         for original in (view, typed, interpolated, unknown, slow, choice, private_pause):
             self.assertEqual(original.render(640, 100, 0, 0), original.text[0])
+        quick_captions = {
+            "Back": "Назад", "Skip": "Пропустить", "Auto": "Авто", "Status": "Статус",
+            "Save": "Сохранить", "Load": "Load marker", "Options": "Настройки", "Hide": "Скрыть",
+            "Menu": "Меню",
+        }
+
+        def quick_button(label):
+            button = Text(label, slow=None, style=Style(name=("quick_button_text",)))
+            button.start = button.end = None
+            return button
+
+        quick_buttons = {label: quick_button(label) for label in quick_captions}
+        for label, button in quick_buttons.items():
+            self.assertEqual(button.render(640, 100, 0, 0), label)
         screens.add("save")
         save = Text("Private save label", style="slot_name_text")
         overlapping_name = Text("Load", style="slot_name_text")
@@ -395,10 +412,10 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: JOB["id"] in server.panel.visible))
         captured = {job["source"] for job in server.panel.visible.values()}
         self.assertEqual(captured, {SOURCE, "Settling in.", "Hello,", first_segment, "Temperance",
-                                    "you save time.", "Load", "Quick", "empty slot"})
-        fixture = {"Hello,": "QA", first_segment: "Longer first marker.", second_segment: "End marker.",
-                   "Temperance": "Patience", "you save time.": "time saved.",
-                   "Load": "Load marker", "Quick": "Quick marker", "empty slot": "Empty marker"}
+                                    "you save time.", "Quick", "empty slot", *quick_captions})
+        fixture = {**quick_captions, "Hello,": "QA", first_segment: "Longer first marker.",
+                   second_segment: "End marker.", "Temperance": "Patience", "you save time.": "time saved.",
+                   "Quick": "Quick marker", "empty slot": "Empty marker"}
         hot = Text("Warm line.", slow=True)
         hot.slow_clock = True
         uid = live.job_id(hot.text[0])
@@ -412,6 +429,16 @@ class EngineTests(unittest.TestCase):
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], choice) ==
                                      "{color=#ff0000}Patience{/color}: time saved."))
             self.assertEqual(choice.text, ["{color=#ff0000}Temperance{/color}: you save time."])
+            # Use helper responses only here, with no immediate disk cache.
+            with patch.object(live.DisplayCache, "lookup", return_value={}):
+                for label, expected in quick_captions.items():
+                    self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], quick_buttons[label]) == expected))
+                for label, expected in quick_captions.items():
+                    button = quick_button(label)
+                    self.assertIsNone(button.slow)
+                    self.assertEqual(button.render(640, 100, 0, 0), expected)
+                    self.assertEqual(button.text, [label])
+                    self.assertFalse(button.slow)
             screens.add("load")
             for label, expected in zip(public_labels, ("Load marker", "{#quick_page}Quick marker", "Empty marker")):
                 self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], label) == expected))

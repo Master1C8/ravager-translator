@@ -76,3 +76,9 @@ All 31 canonical pages showed the intended 0.1.5 changelog description and retai
 Ravager 7.0.0a initializes `titlepovFangirl` to `Dragon`. The adapter treated that built-in value as player-entered. In a line with an interpolated pause, this blocked the entire dialogue when it contained the literal word “dragon,” including Adeline’s account of the previous dragon in Act I. The built-in title now passes the public-value check. Player-entered titles and names retain the existing privacy guard.
 
 The authenticated loopback regression reproduces the missing translation with a built-in title and checks both sides of the interpolated pause. It also checks that a matching private name in another paused line never reaches the helper. Native verification with Luna remains open.
+
+## 0.1.7 first render of the gameplay toolbar
+
+The Russian translations for all eight reported captions were present in the Luna cache. Ren’Py creates native text buttons with `slow=None` and resolves that value from the style during render. The adapter now uses the same style rule when deciding whether a ready translation can be displayed immediately. The untranslated displayable still runs its first render to initialize the engine’s text state.
+
+The authenticated loopback test exercises the eight desktop captions and the compact Menu label, including newly created buttons with a ready helper response and no immediate disk-cache hit. It reproduced English on the first draw before the fix. Native verification of the packaged toolbar and its layout remains open.

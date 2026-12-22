@@ -492,8 +492,10 @@ def install(renpy):
                 "endpoint", "key", "effort", "auto", "prompt", "glossary", "clear", "resetPrompt"):
             return None
         hits = cache.lookup(jobs, seen)
-        cached = len(hits) == len(jobs)
-        if not cached and text.slow is not False:
+        # Text buttons default to slow=None. Ren'Py uses the style to decide
+        # whether they animate, even on the first render of a new screen.
+        slow = text.style.slow_cps if text.slow is None else text.slow
+        if slow and len(hits) != len(jobs):
             return None
         available = translations | hits
         translated_before = assembled(before, available, controls.typeset)
@@ -520,16 +522,15 @@ def install(renpy):
             clone.dirty = True
             entry = (translated, text.style, style_key, clone)
             clones[text] = entry
-        return entry[3], cached
+        return entry[3]
 
     def render(text, width, height, st, at):
         candidate = None
         source_render = None
         try:
-            view = translated_view(text)
-            if view is not None:
-                candidate, cached = view
-                if cached and text.slow is not False:
+            candidate = translated_view(text)
+            if candidate is not None:
+                if text.slow is not False:
                     # Advance the original reveal clock and keep its callbacks.
                     # Only the translated copy is returned to the screen.
                     source_render = original_render(text, width, height, st, at)
