@@ -146,6 +146,51 @@ def assembled(parts, translations, typeset):
     return "".join(values) if changed else None
 
 
+class DisplayCache:
+    """Read only the cache namespace selected by the authenticated helper."""
+
+    def __init__(self, path):
+        self.root = Path(path) if path else None
+        self.scope = None
+        self.entries = OrderedDict()
+
+    def select(self, scope):
+        if (not isinstance(scope, list) or len(scope) != 2 or type(scope[0]) is not int
+                or not isinstance(scope[1], str) or not re.fullmatch(r"[0-9a-f]{64}", scope[1])):
+            scope = None
+        if scope == self.scope:
+            return False
+        self.scope = scope
+        self.entries.clear()
+        return True
+
+    def lookup(self, jobs, now):
+        if self.root is None or self.scope is None or len(jobs) > MAX_JOBS:
+            return {}
+        missing = [key for key in jobs if key not in self.entries or self.entries[key][1] < now]
+        if missing:
+            generation, variant = self.scope
+            folder = self.root / f"{generation}-{variant}"
+            shards = {}
+            for key in missing:
+                prefix = key[:2]
+                if prefix not in shards:
+                    try:
+                        data = json.loads((folder / (prefix + ".json")).read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        data = {}
+                    shards[prefix] = data if isinstance(data, dict) else {}
+                value = shards[prefix].get(key)
+                if not isinstance(value, str) or not 0 < len(value) <= 8000 or any(c in value for c in "{}[\x00"):
+                    value = ""
+                self.entries[key] = (value, float("inf") if value else now + .25)
+        for key in jobs:
+            self.entries.move_to_end(key)
+        while len(self.entries) > 512:
+            self.entries.popitem(last=False)
+        return {key: self.entries[key][0] for key in jobs if self.entries[key][0]}
+
+
 class NativeControls(object):
     @property
     def help_url(self):
@@ -363,6 +408,7 @@ def install(renpy):
     last_tick = last_rescan = 0.0
     last_success = time.monotonic()
     controls = NativeControls()
+    cache = DisplayCache(os.environ.get("VN_RAVAGER_CACHE"))
 
     def text_init(text, *args, **kwargs):
         original_text_init(text, *args, **kwargs)
@@ -438,16 +484,20 @@ def install(renpy):
         active.update(jobs)
         visible[text] = (seen, jobs)
         code = controls.current("language")
-        if (not code or code == "en" or not controls.state.get("canTranslate")
-                or seen - last_success > 3 or text.slow is not False):
+        if not code or code == "en" or not controls.state.get("canTranslate") or seen - last_success > 3:
             return None
         pending = controls.pending
         if pending and pending["action"] in (
                 "language", "provider", "model", "manualModel", "preset",
-                "endpoint", "auto", "prompt", "glossary", "clear", "resetPrompt"):
+                "endpoint", "key", "effort", "auto", "prompt", "glossary", "clear", "resetPrompt"):
             return None
-        translated_before = assembled(before, translations, controls.typeset)
-        translated_current = assembled(current, translations, controls.typeset)
+        hits = cache.lookup(jobs, seen)
+        cached = len(hits) == len(jobs)
+        if not cached and text.slow is not False:
+            return None
+        available = translations | hits
+        translated_before = assembled(before, available, controls.typeset)
+        translated_current = assembled(current, available, controls.typeset)
         if translated_before is None and translated_current is None:
             return None
 
@@ -470,18 +520,36 @@ def install(renpy):
             clone.dirty = True
             entry = (translated, text.style, style_key, clone)
             clones[text] = entry
-        return entry[3]
+        return entry[3], cached
 
     def render(text, width, height, st, at):
         candidate = None
+        source_render = None
         try:
-            candidate = translated_view(text)
-            if candidate is not None:
+            view = translated_view(text)
+            if view is not None:
+                candidate, cached = view
+                if cached and text.slow is not False:
+                    # Advance the original reveal clock and keep its callbacks.
+                    # Only the translated copy is returned to the screen.
+                    source_render = original_render(text, width, height, st, at)
                 old_rtl = renpy.config.rtl
                 try:
                     if controls.current("language") in ("ar", "fa", "he"):
                         renpy.config.rtl = True
-                    return original_render(candidate, width, height, st, at)
+                    candidate.slow = bool(text.slow)
+                    shown_time = st
+                    if candidate.slow:
+                        source_layout = text.get_layout()
+                        if not source_layout or source_layout.max_time <= 0:
+                            candidate.slow = False
+                        else:
+                            layout = candidate.get_layout()
+                            if candidate.dirty or layout is None or (layout.width, layout.height) != (source_layout.width, source_layout.height):
+                                original_render(candidate, width, height, 0, at)
+                                layout = candidate.get_layout()
+                            shown_time = min(st / source_layout.max_time, 1) * layout.max_time
+                    return original_render(candidate, width, height, shown_time, at)
                 except Exception:
                     clones.pop(text, None)
                 finally:
@@ -489,7 +557,7 @@ def install(renpy):
         except (AttributeError, TypeError, UnicodeError, ValueError):
             if candidate is not None:
                 clones.pop(text, None)
-        return original_render(text, width, height, st, at)
+        return source_render if source_render is not None else original_render(text, width, height, st, at)
 
     def worker():
         client = build_opener(ProxyHandler({}))
@@ -511,14 +579,18 @@ def install(renpy):
         if now - last_tick < 0.2:
             return
         last_tick = now
+        cache_changed = False
         try:
             packet = responses.get_nowait()
         except Empty:
             updated = translations if now - last_success < 3 else {}
-            if not updated and now - last_success >= 3 and controls.update(None):
-                renpy.restart_interaction()
+            if now - last_success >= 3:
+                cache_changed = cache.select(None)
+                if controls.update(None):
+                    renpy.restart_interaction()
         else:
             updated = packet["translations"] if packet else {}
+            cache_changed = cache.select(packet.get("cacheScope") if packet else None)
             if packet is not None:
                 last_success = now
             if controls.update(packet):
@@ -536,7 +608,7 @@ def install(renpy):
                 del visible[view]
             else:
                 active.update(jobs)
-            if expired or rescan or changed.intersection(jobs):
+            if expired or rescan or cache_changed or changed.intersection(jobs):
                 renpy.redraw(view, 0)
         prioritized = sorted(active.values(), key=lambda item: item["category"] != "story")
         request = {"jobs": prioritized[:MAX_JOBS]}
@@ -556,4 +628,5 @@ def install(renpy):
     text_class.__init__ = text_init
     text_class.render = render
     renpy.config.periodic_callbacks.append(tick)
+    replace_queue(requests, {"jobs": []})
     threading.Thread(target=worker, name="vnrevival-translation", daemon=True).start()

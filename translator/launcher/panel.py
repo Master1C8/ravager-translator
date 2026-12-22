@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import hashlib
 import html
+from itertools import groupby
 import json
 import re
+import shutil
 import sqlite3
 import threading
 import unicodedata
@@ -85,6 +87,8 @@ class Panel:
         self.site = {}
         self.checking = set()
         self.connection_version = 0
+        self.cache_root = None
+        self.cache_export = None
         self.db = sqlite3.connect(bridge.data_dir / "panel.sqlite3", timeout=0.5, check_same_thread=False)
         self.db.execute("CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT)")
         self.db.execute("CREATE TABLE IF NOT EXISTS cache (id TEXT PRIMARY KEY, result TEXT)")
@@ -249,6 +253,9 @@ class Panel:
             self.reset()
             with self.db:
                 self.db.execute("DELETE FROM cache")
+            if self.cache_root is not None:
+                shutil.rmtree(self.cache_root, ignore_errors=True)
+            self.cache_export = None
             self.count = 0
             self.bridge.clear_log()
             self.status = "cacheDeleted"
@@ -299,7 +306,7 @@ class Panel:
     def schedule(self):
         s = self.settings
         lang = s["language"]
-        if lang == "en" or not self.visible:
+        if lang == "en" or (not self.visible and not s["auto"]):
             return
         if self.ai and not self.site and not self.offline:
             def loaded(config):
@@ -337,6 +344,51 @@ class Panel:
             self.pending.add(work)
             threading.Thread(target=self.request, args=(work, cache_id, job["source"], config),
                              daemon=True).start()
+        if s["auto"]:
+            return self.generation, variant
+
+    @staticmethod
+    def write_cache_shard(path, rows):
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(path)
+
+    def publish_cache(self, scope):
+        # The bundled Ren'Py runtime does not provide SQLite on all targets.
+        # Publish only the active cache variant in the launcher's private directory.
+        if self.cache_root is None or scope is None:
+            return None
+        if self.cache_export and self.cache_export[0] == scope:
+            return scope
+        folder = self.cache_root / f"{scope[0]}-{scope[1]}"
+        low, high = scope[1] + "0" * 64, scope[1] + "f" * 64
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            rows = self.db.execute("SELECT id, result FROM cache WHERE id BETWEEN ? AND ? ORDER BY id", (low, high))
+            entries = ((uid[64:], result) for uid, result in rows if re.fullmatch(r"[0-9a-f]{128}", uid))
+            for prefix, group in groupby(entries, key=lambda entry: entry[0][:2]):
+                self.write_cache_shard(folder / (prefix + ".json"), dict(group))
+        except (OSError, sqlite3.Error):
+            return None
+        if self.cache_export:
+            shutil.rmtree(self.cache_export[1], ignore_errors=True)
+        self.cache_export = scope, folder
+        return scope
+
+    def append_display_cache(self, cache_id, result):
+        scope = self.generation, cache_id[:64]
+        if not self.cache_export or self.cache_export[0] != scope:
+            return
+        key = cache_id[64:]
+        shard = self.cache_export[1] / (key[:2] + ".json")
+        try:
+            rows = json.loads(shard.read_text(encoding="utf-8")) if shard.exists() else {}
+            if not isinstance(rows, dict):
+                return
+            rows[key] = result
+            self.write_cache_shard(shard, rows)
+        except (OSError, ValueError):
+            pass
 
     def request(self, work, cache_id, source, config):
         lang, provider = config[:2]
@@ -373,8 +425,10 @@ class Panel:
             self.results[uid] = result
             try:
                 with self.db:
-                    self.count += self.db.execute("INSERT OR IGNORE INTO cache VALUES (?, ?)",
-                                                  (cache_id, result)).rowcount
+                    added = self.db.execute("INSERT OR IGNORE INTO cache VALUES (?, ?)", (cache_id, result)).rowcount
+                self.count += added
+                if added:
+                    self.append_display_cache(cache_id, result)
             except sqlite3.Error:
                 self.status = "Cache unavailable"
 
@@ -386,6 +440,7 @@ class Panel:
             self.results = {k: v for k, v in self.results.items() if k in jobs}
             self.manual.intersection_update(jobs)
             self.failed.intersection_update(jobs)
+            cache_scope = None
             try:
                 if command and command["id"] > self.applied:
                     self.applied = command["id"]
@@ -398,10 +453,10 @@ class Panel:
                                 self.saved = bool(saved)
                         self.background("vault", lambda: bool(self.bridge._credential_store(
                             connection[1]).get()), checked)
-                self.schedule()
+                cache_scope = self.publish_cache(self.schedule())
             except BridgeError as error:
                 self.status = str(error)
             except sqlite3.Error:
                 self.status = "Could not save settings or read cache"
-            return {"ok": True, "applied": self.applied, "controls": self.snapshot(),
+            return {"ok": True, "applied": self.applied, "controls": self.snapshot(), "cacheScope": cache_scope,
                     "translations": self.results.copy()}

@@ -1,5 +1,6 @@
 from pathlib import Path
 from types import SimpleNamespace
+import hashlib
 import json
 import os
 import tempfile
@@ -301,12 +302,23 @@ class EngineTests(unittest.TestCase):
                 self.start = 0
                 self.end = len(value)
                 self.slow = slow
+                self.slow_clock = False
+                self.layout = None
                 self.style = Style(prefix="idle_", font="anotherdanger.otf" if style_name(style) == ("game_menu_label_text",) else None)
 
             def render(self, width, height, st, at):
                 result = self.text[0][:self.end]
+                if self.slow_clock:
+                    self.layout = SimpleNamespace(width=width, height=height, max_time=len(result) / 4)
+                    if st > self.layout.max_time:
+                        self.slow = False
+                    if self.slow:
+                        result = result[:int(st * 4)]
                 rendered_fonts[result] = self.style.font
                 return result
+
+            def get_layout(self):
+                return self.layout
 
         class Input(Text):
             pass
@@ -336,7 +348,9 @@ class EngineTests(unittest.TestCase):
             restart_interaction=lambda: None,
             config=SimpleNamespace(periodic_callbacks=callbacks, interact_callbacks=interactions, rtl=False),
         )
-        env = {"VN_RAVAGER_BRIDGE": server.origin + "/live/game", "VN_RAVAGER_TOKEN": server.auth_token}
+        server.panel.cache_root = server.panel.bridge.data_dir / "display-cache"
+        env = {"VN_RAVAGER_BRIDGE": server.origin + "/live/game", "VN_RAVAGER_TOKEN": server.auth_token,
+               "VN_RAVAGER_CACHE": str(server.panel.cache_root)}
         view, typed = Text(), Input("Typed in an input.")
         slow = Text("Settling in.", slow=True)
         with patch.dict(os.environ, env):
@@ -380,6 +394,13 @@ class EngineTests(unittest.TestCase):
         fixture = {"Hello,": "QA", "First.": "Longer first marker.", "Second.": "End marker.",
                    "Temperance": "Patience", "you save time.": "time saved.",
                    "Load": "Load marker", "Quick": "Quick marker", "empty slot": "Empty marker"}
+        hot = Text("Warm line.", slow=True)
+        hot.slow_clock = True
+        uid = live.job_id(hot.text[0])
+        reused = "Уже готовый перевод."
+        variant = hashlib.sha256(json.dumps(["ru", "google"]).encode()).hexdigest()
+        with server.panel.lock, server.panel.db:
+            server.panel.db.execute("INSERT INTO cache (id, result) VALUES (?, ?)", (variant + uid, reused))
         with patch("panel.google", side_effect=lambda source, language: fixture.get(source, TARGET)):
             server.panel.exchange(server.panel.visible, dict(id=1, action="language", value="ru"))
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], view) == TARGET))
@@ -400,7 +421,17 @@ class EngineTests(unittest.TestCase):
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], interpolated) == "QA Private Name!"))
             view.style.prefix = "hover_"
             self.assertEqual(view.render(640, 100, 0, 0), TARGET)
-            self.assertEqual(slow.render(640, 100, 0, 0), "Settling in.")
+            miss = Text("Not yet in the cache.", slow=True)
+            self.assertEqual(miss.render(640, 100, 0, 0), "Not yet in the cache.")
+            self.assertNotIn(uid, server.panel.visible)
+            self.assertEqual(hot.render(640, 100, 0, 0), "")
+            self.assertEqual(hot.render(640, 100, .25, 0), reused[:2])
+            self.assertEqual(hot.render(640, 100, 1.25, 0), reused[:len(reused) // 2])
+            self.assertTrue(hot.slow)
+            self.assertEqual(hot.render(640, 100, 3, 0), reused)
+            self.assertFalse(hot.slow)
+            self.assertEqual(hot.text, ["Warm line."])
+            self.assertNotIn(uid, server.panel.visible)
             self.assertEqual(unknown.render(640, 100, 0, 0), unknown.text[0])
             self.assertEqual(interpolated.text, ["Hello, Private Name!"])
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], paused) == "Longer first marker."))
@@ -493,6 +524,28 @@ class ServiceTests(unittest.TestCase):
             with self.subTest(route=route), self.assertRaises(urllib.error.HTTPError) as error:
                 self.post(route, payload, token, origin)
             self.assertEqual(error.exception.code, expected)
+
+    def test_display_cache_follows_configuration_and_clear(self):
+        self.server.panel.cache_root = Path(self.temp.name) / "display-cache"
+        cache = live.DisplayCache(self.server.panel.cache_root)
+        with patch("panel.google", return_value=TARGET):
+            self.change("language", "ru")
+            packet = self.send(jobs=[])
+            self.assertTrue(cache.select(packet["cacheScope"]))
+            self.assertTrue(wait_for(lambda: cache.lookup([JOB["id"]], time.monotonic()) == {JOB["id"]: TARGET}))
+            self.assertIsNone(self.change("auto", "false")["cacheScope"])
+            self.assertTrue(cache.select(None))
+            self.assertEqual(cache.lookup([JOB["id"]], time.monotonic()), {})
+
+            self.change("auto", "true")
+            again = self.send(jobs=[])["cacheScope"]
+            self.assertTrue(cache.select(again))
+            self.assertEqual(cache.lookup([JOB["id"]], time.monotonic()), {JOB["id"]: TARGET})
+            self.change("auto", "false")
+            self.assertIsNone(self.change("clear")["cacheScope"])
+            self.assertFalse(self.server.panel.cache_root.exists())
+            self.assertTrue(cache.select(None))
+            self.assertEqual(cache.lookup([JOB["id"]], time.monotonic()), {})
 
     def test_model_rejected_before_inherited_transport(self):
         with patch("local_service.LocalServiceBridge.openai_translate") as parent:

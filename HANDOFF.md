@@ -53,3 +53,9 @@ Ravager uses `gui.accent_color` and `gui.stat_color` inside Ren'Py color tags. T
 The first 0.1.4 native run on macOS with the saved Luna profile translated both opening choices and the empty-slot labels. The display lost a separator after an inline color tag, and the navigation stayed English because the real Ren'Py buttons pass Style objects, unlike the original fixture. The rebuilt adapter uses Ren'Py's style-name normalization and keeps the label separator outside provider fragments. The authenticated loopback regression covers both paths and the overlapping case of a save named `Load`.
 
 The rebuilt macOS 0.1.4 ZIP from `df5f414` was run on Apple silicon against the original Ravager 7.0.0a with the player's `gpt-6-luna` profile. The rendered Load screen showed the Russian heading, navigation, empty slots, and Auto/Quick captions. The opening tone selection rendered both choices in Russian with their colons, with successful recorded Luna requests for both choice bodies. The pre-restart manual save in slot 1 was verified byte-for-byte after the run. Windows native verification remains pending.
+
+## 0.1.5 cached dialogue rendering
+
+Ravager 0.1.4 displayed a cached dialogue line in English before the asynchronous exchange returned and the native text reveal completed. The launcher now publishes a read-only view of the current automatic translation cache beside the temporary add-on directory. The adapter can render a fully cached reveal segment before its first translation job reaches the helper. The original text still drives reveal timing, pause transitions, and completion callbacks. Changes to the language, provider, and settings select a new cache scope, and clearing the cache removes its local display copy.
+
+The loopback fixture checks the first visible characters, intermediate reveal, completion, a cache miss, and cache invalidation. Native verification of 0.1.5 remains pending. The player's running game still uses 0.1.4.

@@ -166,7 +166,9 @@ def run():
         executable, _ = locate(selected, sys.platform)
     server = create_server(RESOURCES, data, 0, offline=offline)
     with server, tempfile.TemporaryDirectory(prefix="renpy-addon-", dir=data) as temporary:
-        addon_dir = Path(temporary)
+        session_dir = Path(temporary)
+        addon_dir = session_dir / "game"
+        addon_dir.mkdir()
         (addon_dir / ADDON).write_bytes((RESOURCES / ADDON).read_bytes())
         for face in RESOURCES.glob("vn_ravager_*.*tf"):
             shutil.copyfile(face, addon_dir / face.name)
@@ -177,8 +179,10 @@ def run():
         temporary_path.replace(remembered)
         earlier = os.environ.get("RENPY_SEARCHPATH")
         searchpath = str(addon_dir) + (("::" + earlier) if earlier else "")
+        server.panel.cache_root = session_dir / "display-cache"
         env = dict(os.environ, RENPY_SEARCHPATH=searchpath, VN_RAVAGER_BRIDGE=server.origin + "/live/game",
-                   VN_RAVAGER_TOKEN=server.auth_token, VN_RAVAGER_ENGINE=str(RESOURCES / "live.py"))
+                   VN_RAVAGER_TOKEN=server.auth_token, VN_RAVAGER_ENGINE=str(RESOURCES / "live.py"),
+                   VN_RAVAGER_CACHE=str(server.panel.cache_root))
         if offline:
             # An acceptance launcher cannot write to the ordinary game save profile.
             env["RENPY_PATH_TO_SAVES"] = str(data / "saves")
