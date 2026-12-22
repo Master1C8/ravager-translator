@@ -50,6 +50,23 @@ FILE_MENU_LABELS = {
     "page_button_text": frozenset(("{#auto_page}Auto", "{#quick_page}Quick")),
     "slot_time_text": frozenset(("empty slot",)),
 }
+# Stock text used by the status screen in both game modes.
+STATUS_WORDS = {
+    "sWounds": ("uninjured", "injured", "severely injured", "dead"),
+    "sStrength": ("scrawny", "wiry", "toned", "muscular", "mighty", "indomitable"),
+    "sCharm": ("quiet", "reserved", "authoritative", "magnetic", "arresting", "enthralling", "irresistible"),
+    "sPotency": ("still", "stirring", "quickening", "surging", "searing", "incandescent", "unadulterated"),
+    "sCruelty": ("not known", "rumoured", "feared", "notorious", "infamous", "dreaded", "unquestionable"),
+    "sMercy": ("not known", "known", "noted", "respected", "renowned", "celebrated", "unimpeachable"),
+    "sConstabFaction": ("The Drakesguard", "The Hundred Companies", "Your kobold horde"),
+}
+STATUS_NUMBERS = ("nStrength", "nCharm", "nPotency", "nCruelty", "nMercy", "nTreasure", "nProsperity",
+                  "nKoboldsMorale", "nWolfmenMorale", "nMercsMorale", "nGuardsMorale",
+                  "nProteansMorale", "nDemonsMorale", "nWarlockMorale")
+STATUS_FIELD = re.compile(r"\[(" + "|".join((*STATUS_WORDS, *STATUS_NUMBERS)) + r")!t\]")
+STATUS_COLOR = re.compile(r"({color=#[0-9a-fA-F]{3,8}})([^{}]+){/color}")
+STATUS_NUMBER = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
+STATUS_MARKUP = re.compile(r"<vn([1-9][0-9]*)>([^<>\n]+)</vn\1>|<vn([1-9][0-9]*)/>")
 
 
 def job_id(source):
@@ -71,14 +88,88 @@ def segments(source, names=(), template=None):
     return parts
 
 
-def resolved_segments(template, resolved, store):
+def resolve_gui_colors(template, store):
     def resolve_color(match):
         color = getattr(getattr(store, "gui", None), match[1], None)
         if isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{3,8}", color):
             return "{color=" + color + "}"
         return match[0]
 
-    template = GUI_COLOR_SUBSTITUTION.sub(resolve_color, template)
+    return GUI_COLOR_SUBSTITUTION.sub(resolve_color, template)
+
+
+def status_source(template, resolved, store):
+    """Verify a stock status row and retain its live values for rendering."""
+    parts = STATUS_FIELD.split(resolve_gui_colors(template, store))
+    pattern = r"([^<>\[\]\r\n]+?)".join(re.escape(part) for part in parts[::2])
+    match = re.fullmatch(pattern, resolved)
+    if match is None:
+        return None
+
+    spans = []
+    numeric_fields = 0
+    for index, field in enumerate(parts[1::2], 1):
+        value = match[index]
+        if field in STATUS_WORDS:
+            value = value.removesuffix("{#" + field[1:].lower() + "}")
+            if value not in STATUS_WORDS[field]:
+                return None
+        elif not STATUS_NUMBER.fullmatch(value):
+            return None
+        else:
+            numeric_fields += 1
+        spans.append((match.start(index), match.end(index), value))
+
+    plain = resolved
+    for start, end, value in reversed(spans):
+        plain = plain[:start] + value + plain[end:]
+
+    colors = {}
+    numbers = {}
+
+    def mark(match):
+        color, value = match.groups()
+        index = str(len(colors) + 1)
+        colors[index] = color
+        if STATUS_NUMBER.fullmatch(value):
+            numbers[index] = value
+            return f"<vn{index}/>"
+        return f"<vn{index}>{value}</vn{index}>"
+
+    marked = STATUS_COLOR.sub(mark, plain).strip()
+    if (not colors or any(char in marked for char in "{}[")
+            or status_signature(marked) is None or len(numbers) < numeric_fields):
+        return None
+    return marked, colors, numbers
+
+
+def status_signature(value):
+    matches = list(STATUS_MARKUP.finditer(value))
+    entries = [(match[1] or match[3], match[3] is not None) for match in matches]
+    unmarked = STATUS_MARKUP.sub("", value)
+    if (not entries or len({index for index, _ in entries}) != len(entries)
+            or any(char in unmarked for char in "<>") or any(char.isdigit() for char in unmarked)
+            or any(match[2] is not None and (not match[2].strip() or any(c.isdigit() for c in match[2]))
+                   for match in matches)):
+        return None
+    return tuple(sorted(entries))
+
+
+def render_status(status, result, source, typeset):
+    if not result or status_signature(result) != status_signature(status[0]):
+        return None
+    _, colors, numbers = status
+
+    def restore(match):
+        index = match[1] or match[3]
+        content = numbers[index] if match[3] else match[2]
+        return colors[index] + content + "{/color}"
+
+    return typeset(STATUS_MARKUP.sub(restore, result.strip())) + source[len(source.rstrip()):]
+
+
+def resolved_segments(template, resolved, store):
+    template = resolve_gui_colors(template, store)
     # Ravager interpolates a local timing preference inside its pause tag.
     # Match the engine's resolved numeric value and leave it inside the tag.
     pause = "{w=[persistent.cpspt]}"
@@ -424,7 +515,7 @@ def install(renpy):
         # instance. Remember the names used to recognize native controls.
         if type(text) is text_class:
             style = renpy.style.get_tuple_name(kwargs.get("style"))
-            if style and (style[0] in FILE_MENU_LABELS or style[0] == "quick_button_text"):
+            if style and (style[0] in FILE_MENU_LABELS or style[0] in ("quick_button_text", "status_text")):
                 text_styles[text] = style[0]
 
     def prefix(character, thing, prefix_text, body, suffix):
@@ -463,7 +554,16 @@ def install(renpy):
             # Our own overlay uses this prefix deliberately.
             return None
         names = private_names(renpy.store)
-        if source in interpolated:
+        status = None
+        category = "story" if text.start is not None else "ui"
+        if text_styles.get(text) == "status_text" and "{color=" in template:
+            status = status_source(template, source, renpy.store)
+            if status is None:
+                return None
+            parts = [status[0]]
+            start, end = 0, len(status[0])
+            category = "status"
+        elif source in interpolated:
             parts = interpolated[source]
         elif "[" in template:
             parts = resolved_segments(template, source, renpy.store)
@@ -479,7 +579,6 @@ def install(renpy):
         if groups is None:
             return None
         before, current = groups
-        category = "story" if text.start is not None else "ui"
         jobs = {}
         for part in before[::2] + current[::2]:
             part = part.strip()
@@ -507,13 +606,14 @@ def install(renpy):
             return None
         available = translations | hits
         translated_before = assembled(before, available, controls.typeset)
-        translated_current = assembled(current, available, controls.typeset)
+        translated_current = (render_status(status, available.get(job_id(status[0])), source, controls.typeset)
+                              if status else assembled(current, available, controls.typeset))
         if translated_before is None and translated_current is None:
             return None
 
         rendered_before = translated_before or "".join(before)
         rendered_current = translated_current or "".join(current)
-        translated = rendered_before + rendered_current + source[end:]
+        translated = rendered_before + rendered_current + ("" if status else source[end:])
         clone_start = len(rendered_before) if text.start is not None else None
         clone_end = len(rendered_before) + len(rendered_current) if text.end is not None else None
         entry = clones.get(text)

@@ -273,6 +273,26 @@ class EngineTests(unittest.TestCase):
         self.assertIsNone(live.resolved_segments("{color=[gui.accent_color]}[private]{/color}",
                                                  "{color=#ff0000}Private{/color}", store))
 
+    def test_status_rows_keep_live_numbers_and_reject_unknown_text(self):
+        store = SimpleNamespace(gui=SimpleNamespace(accent_color="#ff0000"))
+        template = ("Your build is {color=[gui.accent_color]}[sStrength!t]{/color} "
+                    "(Strength {color=[gui.accent_color]}[nStrength!t]{/color}).\n")
+        resolved = ("Your build is {color=#ff0000}indomitable{#strength}{/color} "
+                    "(Strength {color=#ff0000}2{/color}).\n")
+        expected = "Your build is <vn1>indomitable</vn1> (Strength <vn2/>)."
+        first = live.status_source(template, resolved, store)
+        self.assertEqual(first[0], expected)
+        changed_value = resolved.replace("}2{", "}-12{")
+        changed = live.status_source(template, changed_value, store)
+        self.assertEqual(changed[0], expected)
+        result = "Сила <vn2/>. Телосложение <vn1>несокрушимое</vn1>."
+        self.assertEqual(live.render_status(changed, result, changed_value, str),
+                         "Сила {color=#ff0000}-12{/color}. Телосложение {color=#ff0000}несокрушимое{/color}.\n")
+        self.assertIsNone(live.status_source(template, resolved.replace("indomitable", "Private Name"), store))
+        self.assertIsNone(live.status_source(template.replace("sStrength", "privateName"), resolved, store))
+        for broken in (result.replace("<vn2/>", "12"), result + "<vn2/>", result.replace("</vn1>", "")):
+            self.assertIsNone(live.render_status(first, broken, resolved, str))
+
     def test_exact_display_route_over_authenticated_transport(self):
         with tempfile.TemporaryDirectory() as temporary, create_server(ROOT, Path(temporary), 0, catalog=CATALOG) as server:
             served = threading.Thread(target=server.serve_forever, daemon=True)
@@ -426,6 +446,10 @@ class EngineTests(unittest.TestCase):
         quick_buttons = {label: quick_button(label) for label in quick_captions}
         for label, button in quick_buttons.items():
             self.assertEqual(button.render(640, 100, 0, 0), label)
+        status_text = Text("You are currently {color=#ff0000}uninjured{#wounds}{/color}.\n", style="status_text")
+        status_text.text_parameter = ["You are currently {color=[gui.accent_color]}[sWounds!t]{/color}.\n"]
+        status_text.start = status_text.end = None
+        self.assertEqual(status_text.render(640, 100, 0, 0), status_text.text[0])
         screens.add("save")
         save = Text("Private save label", style="slot_name_text")
         overlapping_name = Text("Load", style="slot_name_text")
@@ -441,12 +465,15 @@ class EngineTests(unittest.TestCase):
         callbacks[0]()
         self.assertTrue(wait_for(lambda: JOB["id"] in server.panel.visible))
         captured = {job["source"] for job in server.panel.visible.values()}
+        status_job = "You are currently <vn1>uninjured</vn1>."
         self.assertEqual(captured, {SOURCE, "Settling in.", "Hello,", first_segment, "Temperance",
-                                    "you save time.", "Quick", "empty slot", long_dialogue.text[0], *quick_captions})
+                                    "you save time.", "Quick", "empty slot", long_dialogue.text[0],
+                                    status_job, *quick_captions})
         long_translation = ("В комнате всё готово, и нужно внимательно осмотреть каждый угол. " * 4).strip()
         fixture = {**quick_captions, "Hello,": "QA", first_segment: "Longer first marker.",
                    second_segment: "End marker.", "Temperance": "Patience", "you save time.": "time saved.",
-                   "Quick": "Quick marker", "empty slot": "Empty marker", long_dialogue.text[0]: long_translation}
+                   "Quick": "Quick marker", "empty slot": "Empty marker", long_dialogue.text[0]: long_translation,
+                   status_job: "У вас <vn1>нет ран</vn1>."}
         hot = Text("Warm line.", slow=True)
         hot.slow_clock = True
         uid = live.job_id(hot.text[0])
@@ -457,6 +484,8 @@ class EngineTests(unittest.TestCase):
         with patch("panel.google", side_effect=lambda source, language: fixture.get(source, TARGET)):
             server.panel.exchange(server.panel.visible, dict(id=1, action="language", value="ru"))
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], view) == TARGET))
+            self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], status_text) ==
+                                     "У вас {color=#ff0000}нет ран{/color}.\n"))
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], choice) ==
                                      "{color=#ff0000}Patience{/color}: time saved."))
             self.assertEqual(choice.text, ["{color=#ff0000}Temperance{/color}: you save time."])
@@ -776,6 +805,20 @@ class ServiceTests(unittest.TestCase):
             self.assertEqual(self.send()["translations"], {})
             self.assertEqual(self.server.panel.count, 0)
             google.assert_called_once()
+
+    def test_invalid_status_markers_are_retryable_and_never_cached(self):
+        source = "Strength: <vn1/>."
+        status = dict(source=source, id=live.job_id(source), category="status")
+        retry = dict(id=2, action="retry", value="")
+        with patch("panel.google", side_effect=["Сила: 999.", "Сила: <vn1/>."]) as provider:
+            self.send(dict(id=1, action="language", value="ru"), jobs=[status])
+            self.assertTrue(wait_for(lambda: self.send(jobs=[status])["controls"]["canRetry"]))
+            self.assertEqual(self.server.panel.count, 0)
+            self.send(retry, jobs=[status])
+            self.assertTrue(wait_for(lambda: self.send(jobs=[status])["translations"].get(status["id"]) ==
+                                     "Сила: <vn1/>."))
+            self.assertEqual(self.server.panel.count, 1)
+            self.assertEqual(provider.call_count, 2)
 
     def test_settings_reopen_without_browser_or_secret(self):
         self.server.panel.offline = True

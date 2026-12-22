@@ -147,7 +147,7 @@ class Handler(LocalServiceRequestHandler):
             if (not isinstance(source, str) or not 1 <= len(source) <= 2400
                     or any(marker in source for marker in "{}[")
                     or key != hashlib.sha256(source.encode()).hexdigest()
-                    or category not in ("story", "control", "tooltip", "ui")):
+                    or category not in ("story", "control", "tooltip", "ui", "status")):
                 raise BridgeError("jobs", "Invalid job", 400)
             verified[key] = {"id": key, "source": source, "category": category}
         if command is not None:

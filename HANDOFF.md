@@ -88,3 +88,9 @@ The authenticated loopback test exercises the eight desktop captions and the com
 At native 1280×720 geometry, the reported Russian toolbar captions and stock button padding measure about 798 pixels in the original Montserrat font, compared with 499 for the English labels. The original dialogue widget also gives the text 135 pixels below its top position, part of which is covered by the raised toolbar frame. The adapter measures the translated dialogue against the unobstructed height and reduces its display-copy font size when required. It measures the native toolbar row as a group and fits translated captions within the centered frame. The game still owns the buttons, padding, hit testing, and dialogue timing.
 
 The loopback renderer fixture checks the height and width bounds, caption completeness, and preservation of original font sizes. Native visual verification of the rebuilt archives remains open.
+
+## 0.1.9 status-screen translation
+
+Ravager's status rows interpolate stock descriptors, number fields, and interface colors. The previous adapter rejected those interpolations. The status-specific path verifies the native text style and resolves only known status fields. It sends a whole sentence with markers for highlighted phrases and keeps live numeric values local. The helper rejects responses with missing or changed markers before caching. When a statistic changes, the adapter can reuse the translation and insert its new value and color from the current game display.
+
+The renderer fixture covers markup restoration and rejection of unrecognized values. The packaged helper fixture exercises the OpenAI-compatible prompt and markers through a loopback endpoint. Native acceptance with Luna remains open.

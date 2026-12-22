@@ -103,7 +103,7 @@ def resources(destination: Path, platform):
         shutil.copy2(ROOT / "engine" / part, destination)
     (destination / "controls.json").write_text(json.dumps(catalog(), ensure_ascii=False), encoding="utf-8")
     # Apply the game-specific agreement rules to the offline bundled prompt as well.
-    sys.path[:0] = [str(ROOT / "launcher"), str(BASE)]
+    sys.path[:0] = [str(ROOT / "launcher"), str(ROOT / "engine"), str(BASE)]
     from service import AGREEMENT
     bundled = destination / "openai-compatible.json"
     config = json.loads(bundled.read_text(encoding="utf-8"))

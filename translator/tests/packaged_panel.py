@@ -7,6 +7,8 @@ import tempfile
 import threading
 from zipfile import ZipFile
 
+STATUS_SOURCE = "Your strength is <vn1>mighty</vn1> (<vn2/>)."
+STATUS_TARGET = "Ваша сила <vn1>велика</vn1> (<vn2/>)."
 
 
 class TestVault:
@@ -44,15 +46,19 @@ class TestProvider(BaseHTTPRequestHandler):
             return
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         system, user = body["messages"]
+        if user["content"] == "The harbor is open." and "Harbor = Гавань" in system["content"]:
+            translation = "Гавань открыта."
+        elif user["content"] == STATUS_SOURCE and "self-closing marker" in system["content"]:
+            translation = STATUS_TARGET
+        else:
+            translation = None
         if (self.headers.get("Authorization") != "Bearer fixture-only-key"
-                or body["model"] != "fixture-model"
-                or "Harbor = Гавань" not in system["content"]
-                or user["content"] != "The harbor is open."):
+                or body["model"] != "fixture-model" or translation is None):
             self.reply(400, {"error": {"message": "Unexpected test provider request"}})
             return
         self.server.completions += 1
         self.reply(200, {"choices": [{"finish_reason": "stop", "message": {
-            "content": json.dumps({"translation": "Гавань открыта."}, ensure_ascii=False),
+            "content": json.dumps({"translation": translation}, ensure_ascii=False),
         }}]})
 
 
@@ -108,6 +114,10 @@ with tempfile.TemporaryDirectory() as directory:
             exchange("clear")
             until(lambda packet: packet["translations"].get(job["id"]) == "Гавань открыта.")
             assert provider.completions == 2 and vault.key == "fixture-only-key"
-            print(Path(sys.argv[1]).name, "passed with loopback fixture, vault, cache replay and clear")
+            job = {"source": STATUS_SOURCE, "category": "status",
+                   "id": hashlib.sha256(STATUS_SOURCE.encode()).hexdigest()}
+            until(lambda packet: packet["translations"].get(job["id"]) == STATUS_TARGET)
+            assert provider.completions == 3
+            print(Path(sys.argv[1]).name, "passed with loopback fixture, vault, cache, and status markers")
         finally:
             provider.shutdown()

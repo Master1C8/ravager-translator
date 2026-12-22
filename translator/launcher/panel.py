@@ -13,6 +13,7 @@ import unicodedata
 from urllib.parse import urlencode
 from urllib.request import Request
 
+from live import status_signature
 from local_service import BridgeError, OPENAI_COMPATIBLE_CONFIG as CONFIG, open_url
 
 AI = "openai-compatible"
@@ -342,7 +343,7 @@ class Panel:
                 continue
             work = (self.generation, uid)
             self.pending.add(work)
-            threading.Thread(target=self.request, args=(work, cache_id, job["source"], config),
+            threading.Thread(target=self.request, args=(work, cache_id, job["source"], config, job["category"]),
                              daemon=True).start()
         if s["auto"]:
             return self.generation, variant
@@ -390,11 +391,16 @@ class Panel:
         except (OSError, ValueError):
             pass
 
-    def request(self, work, cache_id, source, config):
+    def request(self, work, cache_id, source, config, category):
         lang, provider = config[:2]
         try:
             if provider == AI:
                 connection, model, effort, prompt, site, local, contexts = config[2:]
+                if category == "status":
+                    prompt += ("\nTranslate the entire game status sentence. Preserve each numbered <vn1>...</vn1>"
+                               " pair around the translated highlighted words. Preserve every self-closing marker"
+                               " such as <vn2/> exactly once. The game will insert the live number there."
+                               " Do not write the numbers yourself.")
                 result = self.bridge.openai_translate(
                     lang, self.languages[lang], source, model, *connection,
                     with_glossary(prompt, source, site, local, contexts),
@@ -405,6 +411,10 @@ class Panel:
             if not isinstance(result, str) or not result.strip() or len(result) > 8000 or any(
                     ch in result for ch in "{}[\x00"):
                 raise ValueError("Invalid result")
+            if category == "status":
+                signature = status_signature(source)
+                if signature is None or status_signature(result) != signature:
+                    raise ValueError("Invalid status markers")
             error = ""
         except BridgeError as exc:
             error = {"openai_key_invalid": "keyRejected", "openai_key_missing": "keyMissing",
