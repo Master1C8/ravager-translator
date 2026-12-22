@@ -195,12 +195,32 @@ class PanelTests(unittest.TestCase):
                                 "disabled": {"model": True}, "limits": {"prompt": 12000}}})
         x, y = ui.placement(1280, 720)
         self.assertLessEqual(x + 466, 1280)
-        self.assertLessEqual(y + 690, 720)
+        self.assertLessEqual(y + 172, 720)
+        ui.move(180, 260)
+        self.assertEqual(ui.placement(1280, 720), (180, 260))
+        self.assertEqual(ui.body_height(720, 260), 380)
+        ui.update({"controls": ui.state, "applied": 1})
         self.assertFalse(ui.enabled("model"))
         self.assertTrue(ui.enabled("key"))
         self.assertEqual(ui.limit("prompt", 99999), 12000)
         ui.update(None)
         self.assertFalse(ui.enabled("key"))
+
+    def test_collapsed_panel_can_move_to_the_edge_and_expand_within_bounds(self):
+        ui = live.NativeControls()
+        state = {"position": "20,20"}
+        ui.update({"controls": state})
+        ui.toggle()
+        edge = ui.bound_position(2000, 2000, 1280, 720)
+        self.assertEqual(edge, (1228, 668))
+        ui.move(*edge)
+        ui.update({"controls": dict(state, position="1228,668"), "applied": 1})
+        self.assertTrue(ui.collapsed)
+        self.assertEqual(ui.placement(1280, 720), edge)
+        ui.toggle()
+        self.assertEqual(ui.placement(1280, 720), (814, 548))
+        ui.toggle()
+        self.assertEqual(ui.placement(1280, 720), edge)
 
 
 class EngineTests(unittest.TestCase):
@@ -217,11 +237,28 @@ class EngineTests(unittest.TestCase):
 
     def test_proves_name_substitution_before_extracting_fragments(self):
         store = SimpleNamespace(namepov="Private Name", nameDrunk="Secret Title")
-        self.assertEqual(live.name_segments("Greet [namepov!tu], then continue.",
+        self.assertEqual(live.resolved_segments("Greet [namepov!tu], then continue.",
                                            "Greet PRIVATE NAME, then continue.", store),
                          ["Greet ", "PRIVATE NAME", ", then continue."])
-        self.assertIsNone(live.name_segments("Greet [namepov].", "Greet unrelated data.", store))
-        self.assertIsNone(live.name_segments("Inspect [player.path].", "Inspect secret.", store))
+        self.assertIsNone(live.resolved_segments("Greet [namepov].", "Greet unrelated data.", store))
+        self.assertIsNone(live.resolved_segments("Inspect [player.path].", "Inspect secret.", store))
+
+    def test_pause_resolution_preserves_timing_and_revealed_boundary(self):
+        source = "First.{w=0.5} Second."
+        template = "First.{w=[persistent.cpspt]} Second."
+        store = SimpleNamespace(persistent=SimpleNamespace(cpspt=0.5), Ravager="Ravager")
+        parts = live.resolved_segments(template, source, store)
+        self.assertEqual(parts, ["First.", "{w=0.5}", " Second."])
+        self.assertIsNone(live.resolved_segments(template, source.replace("0.5", "0.9"), store))
+        self.assertIsNone(live.resolved_segments(template + "[private]", source + "suffix", store))
+        _, current = live.visible_segments(parts, 0, len("First."))
+        self.assertEqual(current, ["First.", "", ""])
+        before, current = live.visible_segments(parts, len("First."), len(source))
+        self.assertEqual("".join(before), "First.")
+        self.assertEqual("".join(current), "{w=0.5} Second.")
+        self.assertIsNone(live.visible_segments(parts, 0, len("First.{w")))
+        self.assertEqual(live.resolved_segments("Play [Ravager!t].", "Play Ravager.", store),
+                         ["Play ", "Ravager", "."])
 
     def test_exact_display_route_over_authenticated_transport(self):
         with tempfile.TemporaryDirectory() as temporary, create_server(ROOT, Path(temporary), 0, catalog=CATALOG) as server:
@@ -248,25 +285,33 @@ class EngineTests(unittest.TestCase):
                 self.style = Style(prefix="idle_")
 
             def render(self, width, height, st, at):
-                return self.text[0]
+                return self.text[0][:self.end]
 
         class Input(Text):
             pass
 
         class Character:
             def prefix_suffix(self, _thing, before, body, after):
-                return (before + body + after).replace("[unverified]", "Private field").replace("[namepov]", "Private Name")
+                return ((before + body + after).replace("[unverified]", "Private field")
+                        .replace("[namepov]", "Private Name").replace("[persistent.cpspt]", "0.5"))
 
-        callbacks, screens = [], set()
+        callbacks, interactions, shown = [], [], []
+        screens = set()
+
+        def show_screen(name, **kwargs):
+            shown.append((name, kwargs))
+            screens.add(name)
+
         renpy = SimpleNamespace(
-            store=SimpleNamespace(namepov="Private Name"),
+            store=SimpleNamespace(namepov="Private Name", persistent=SimpleNamespace(cpspt=0.5)),
             game=SimpleNamespace(preferences=SimpleNamespace(language=None)),
             character=SimpleNamespace(ADVCharacter=Character),
             text=SimpleNamespace(text=SimpleNamespace(Text=Text)),
             get_screen=lambda name: name if name in screens else None,
+            show_screen=show_screen,
             redraw=lambda *_args: None,
             restart_interaction=lambda: None,
-            config=SimpleNamespace(periodic_callbacks=callbacks, always_shown_screens=[], rtl=False),
+            config=SimpleNamespace(periodic_callbacks=callbacks, interact_callbacks=interactions, rtl=False),
         )
         env = {"VN_RAVAGER_BRIDGE": server.origin + "/live/game", "VN_RAVAGER_TOKEN": server.auth_token}
         view, typed = Text(), Input("Typed in an input.")
@@ -275,8 +320,18 @@ class EngineTests(unittest.TestCase):
             live.install(renpy)
             live.install(renpy)
         self.assertEqual(len(callbacks), 1)
+        self.assertEqual(len(interactions), 1)
+        interactions[0]()
+        interactions[0]()
+        self.assertEqual(shown, [("vn_ravager_overlay", {"_transient": True})])
+        screens.remove("vn_ravager_overlay")
+        interactions[0]()
+        self.assertEqual(shown, [("vn_ravager_overlay", {"_transient": True})] * 2)
         interpolated = Text(Character().prefix_suffix("what", "", "Hello, [namepov]!", ""))
         unknown = Text(Character().prefix_suffix("what", "", "Consult [unverified].", ""))
+        paused = Text(Character().prefix_suffix("what", "", "First.{w=[persistent.cpspt]} Second.", ""))
+        paused.end = len("First.")
+        self.assertEqual(paused.render(640, 100, 0, 0), "First.")
         for original in (view, typed, interpolated, unknown, slow):
             self.assertEqual(original.render(640, 100, 0, 0), original.text[0])
         screens.add("save")
@@ -286,8 +341,9 @@ class EngineTests(unittest.TestCase):
         callbacks[0]()
         self.assertTrue(wait_for(lambda: JOB["id"] in server.panel.visible))
         captured = {job["source"] for job in server.panel.visible.values()}
-        self.assertEqual(captured, {SOURCE, "Settling in.", "Hello,"})
-        with patch("panel.google", side_effect=lambda source, language: "QA" if source == "Hello," else TARGET):
+        self.assertEqual(captured, {SOURCE, "Settling in.", "Hello,", "First."})
+        fixture = {"Hello,": "QA", "First.": "Longer first marker.", "Second.": "End marker."}
+        with patch("panel.google", side_effect=lambda source, language: fixture.get(source, TARGET)):
             server.panel.exchange(server.panel.visible, dict(id=1, action="language", value="ru"))
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], view) == TARGET))
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], interpolated) == "QA Private Name!"))
@@ -296,6 +352,13 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(slow.render(640, 100, 0, 0), "Settling in.")
             self.assertEqual(unknown.render(640, 100, 0, 0), unknown.text[0])
             self.assertEqual(interpolated.text, ["Hello, Private Name!"])
+            self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], paused) == "Longer first marker."))
+            self.assertNotIn("Second.", {job["source"] for job in server.panel.visible.values()})
+            self.assertEqual((paused.start, paused.end), (0, len("First.")))
+            paused.start, paused.end = paused.end, len(paused.text[0])
+            self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], paused) ==
+                                     "Longer first marker.{w=0.5} End marker."))
+            self.assertEqual(paused.text, ["First.{w=0.5} Second."])
             server.panel.exchange(server.panel.visible, dict(id=2, action="language", value="en"))
         self.assertEqual(view.text, [SOURCE])
         self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], view) == SOURCE))

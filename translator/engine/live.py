@@ -27,7 +27,7 @@ RTL = re.compile(r"[\u0590-\u08ff]+")
 # these and Ren'Py presentation tags on the original display, outside jobs.
 FORMAT = re.compile(
     r"({/?(?:b|i|u|s|plain|alt|noalt|color(?:=#[0-9a-fA-F]{3,8})?|size(?:=[+-]?\d+)?)}"
-    r"|{[#]goofy}|{image=inline:side [A-Za-z0-9_ -]{1,80}}"
+    r"|{[#](?:goofy|sfw)}|{image=inline:side [A-Za-z0-9_ -]{1,80}}"
     r"|{(?:w|p|nw)(?:=\d+(?:\.\d+)?)?}|{fast})"
 )
 NAME_FIELDS = (
@@ -58,7 +58,23 @@ def segments(source, names=(), template=None):
     return parts
 
 
-def name_segments(template, resolved, store):
+def resolved_segments(template, resolved, store):
+    # Ravager interpolates a local timing preference inside its pause tag.
+    # Match the engine's resolved numeric value and leave it inside the tag.
+    pause = "{w=[persistent.cpspt]}"
+    if pause in template:
+        delay = getattr(getattr(store, "persistent", None), "cpspt", None)
+        if type(delay) not in (int, float) or not re.fullmatch(r"\d+(?:\.\d+)?", str(delay)):
+            return None
+        template = template.replace(pause, "{w=" + str(delay) + "}")
+    names = []
+    if "[Ravager!t]" in template:
+        title = getattr(store, "Ravager", None)
+        if title not in ("Ravager", "Rampager"):
+            return None
+        template = template.replace("[Ravager!t]", title)
+        names.append(title)
+
     def resolve(match):
         field, conversion = match.groups()
         value = getattr(store, field, None)
@@ -73,11 +89,25 @@ def name_segments(template, resolved, store):
             value = value[:1].capitalize() + value[1:]
         return value
 
-    names = [resolve(match) for match in NAME_SUBSTITUTION.finditer(template)]
+    names.extend(resolve(match) for match in NAME_SUBSTITUTION.finditer(template))
     expected = NAME_SUBSTITUTION.sub(resolve, template)
     if "[" in expected or resolved != expected:
         return None
     return segments(resolved, sorted(set(names), key=lambda part: (-len(part), part)))
+
+
+def visible_segments(parts, start, end):
+    """Split revealed text into previous and current pause groups."""
+    offset = 0
+    before, current = [], []
+    for index, part in enumerate(parts):
+        limit = offset + len(part)
+        if index % 2 and (offset < start < limit or offset < end < limit):
+            return None
+        before.append(part[:max(0, start - offset)])
+        current.append(part[max(0, start - offset):max(0, end - offset)])
+        offset = limit
+    return before, current
 
 
 def assembled(parts, translations, typeset):
@@ -132,10 +162,18 @@ class NativeControls(object):
 
     def placement(self, width, height):
         size = 52 if self.collapsed else 466
-        # Leave room for all connection controls when changing provider near an edge.
-        reserve = 52 if self.collapsed else min(690, height)
         x, y = self.position or (width - size - 20, 20)
+        return self.bound_position(x, y, width, height)
+
+    def bound_position(self, x, y, width, height):
+        size = 52 if self.collapsed else 466
+        # Reserve the header and a usable slice of the scrollable body.
+        reserve = 52 if self.collapsed else min(172, height)
         return max(0, min(x, width - size)), max(0, min(y, height - reserve))
+
+    @staticmethod
+    def body_height(height, y):
+        return max(80, min(596, height - y - 80))
 
     def picker(self, field, anchor, width, height):
         # The active button's bounds are in virtual screen pixels, even when
@@ -312,7 +350,7 @@ def install(renpy):
         if isinstance(resolved, str) and all(isinstance(part, str) for part in (prefix_text, body, suffix)):
             template = prefix_text + body + suffix
             if "[" in template:
-                parts = name_segments(template, resolved, renpy.store)
+                parts = resolved_segments(template, resolved, renpy.store)
                 interpolated[resolved] = parts
                 interpolated.move_to_end(resolved)
                 if len(interpolated) > 1024:
@@ -331,8 +369,9 @@ def install(renpy):
                 or not isinstance(text.text_parameter[0], str)):
             return None
         source = text.text[0]
-        # The narrator controls pauses, auto-forward and text reveal.
-        if len(source) > 3000 or text.start not in (None, 0) or (text.end is not None and text.end != len(source)):
+        start = text.start if text.start is not None else 0
+        end = text.end if text.end is not None else len(source)
+        if len(source) > 3000 or not 0 <= start <= end <= len(source):
             return None
         if source.startswith("{font=DejaVuSans.ttf}"):
             # Our own overlay uses this prefix deliberately.
@@ -342,7 +381,7 @@ def install(renpy):
         if source in interpolated:
             parts = interpolated[source]
         elif "[" in template:
-            parts = name_segments(template, source, renpy.store)
+            parts = resolved_segments(template, source, renpy.store)
         else:
             parts = segments(source, names)
         if parts is None:
@@ -351,9 +390,13 @@ def install(renpy):
         # segment after interpolation. Drop the whole job if it still occurs.
         if names and any(segments(part, names) != [part] for part in parts[::2]):
             return None
+        groups = visible_segments(parts, start, end)
+        if groups is None:
+            return None
+        before, current = groups
         category = "story" if text.start is not None else "ui"
         jobs = {}
-        for part in parts[::2]:
+        for part in before[::2] + current[::2]:
             part = part.strip()
             if re.search(r"[A-Za-z]", part) and len(part) <= 2400:
                 key = job_id(part)
@@ -372,17 +415,23 @@ def install(renpy):
                 "language", "provider", "model", "manualModel", "preset",
                 "endpoint", "auto", "prompt", "glossary", "clear", "resetPrompt"):
             return None
-        translated = assembled(parts, translations, controls.typeset)
-        if not translated:
+        translated_before = assembled(before, translations, controls.typeset)
+        translated_current = assembled(current, translations, controls.typeset)
+        if translated_before is None and translated_current is None:
             return None
 
+        rendered_before = translated_before or "".join(before)
+        rendered_current = translated_current or "".join(current)
+        translated = rendered_before + rendered_current + source[end:]
+        clone_start = len(rendered_before) if text.start is not None else None
+        clone_end = len(rendered_before) + len(rendered_current) if text.end is not None else None
         entry = clones.get(text)
-        style_key = (code, text.style.prefix)
+        style_key = (code, text.style.prefix, clone_start, clone_end)
         if entry is None or entry[:3] != (translated, text.style, style_key):
             clone = copy(text)
             clone.style = translation_style(text.style, code)
             clone.text = [translated]
-            clone.start = clone.end = None
+            clone.start, clone.end = clone_start, clone_end
             clone.slow_done = clone.slow_done_time = None
             clone.dirty = True
             entry = (translated, text.style, style_key, clone)
@@ -462,8 +511,13 @@ def install(renpy):
         replace_queue(requests, request)
         active.clear()
 
+    def show_panel():
+        # Ren'Py excludes transient screens from its save and rollback snapshots.
+        if renpy.get_screen("vn_ravager_overlay") is None:
+            renpy.show_screen("vn_ravager_overlay", _transient=True)
+
     renpy.vn_ravager_controls = controls
-    renpy.config.always_shown_screens.append("vn_ravager_overlay")
+    renpy.config.interact_callbacks.append(show_panel)
     character_class.prefix_suffix = prefix
     text_class.render = render
     renpy.config.periodic_callbacks.append(tick)

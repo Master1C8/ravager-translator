@@ -23,8 +23,9 @@ The build verifies pinned font and runtime inputs, bundles Python for both platf
 Use the packaged regression on each ZIP after building:
 
 ```sh
-python3 -B translator/tests/packaged_panel.py translator/dist/Ravager-Translator-0.1.0-macOS.zip
-python3 -B translator/tests/packaged_panel.py translator/dist/Ravager-Translator-0.1.0-Windows.zip
+version=$(cat translator/VERSION)
+python3 -B translator/tests/packaged_panel.py "translator/dist/Ravager-Translator-$version-macOS.zip"
+python3 -B translator/tests/packaged_panel.py "translator/dist/Ravager-Translator-$version-Windows.zip"
 ```
 
 These tests use a disposable profile and loopback provider. They exercise the extracted helper and cache without invoking Ravager, the shipped launcher or a live translation provider. See [HANDOFF.md](../HANDOFF.md) for verification boundaries.

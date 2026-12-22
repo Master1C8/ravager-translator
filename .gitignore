@@ -2,5 +2,7 @@
 /glossary-work/
 /translator/.build/
 /translator/dist/
+/screenshots-ravager-7.0.0a-all-languages/
+/screenshots-ravager-7.0.0a-ru/
 __pycache__/
 .DS_Store

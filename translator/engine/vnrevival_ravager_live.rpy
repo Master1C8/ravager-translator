@@ -4,6 +4,19 @@ init python:
     def vn_ravager_caption(value):
         return renpy.vn_ravager_controls.caption(value)
 
+    def vn_ravager_send(action, value=""):
+        renpy.vn_ravager_controls.send(action, value)
+
+    def vn_ravager_toggle():
+        renpy.vn_ravager_controls.toggle()
+
+    def vn_ravager_expand_focused():
+        panel = renpy.get_widget("vn_ravager_overlay", "vn_ravager_drag", base=True)
+        if panel is not None and panel is renpy.display.focus.get_focused():
+            vn_ravager_toggle()
+            renpy.restart_interaction()
+            raise renpy.IgnoreEvent()
+
     def vn_ravager_option_caption(field, code, value):
         if field == "language":
             glyph = renpy.vn_ravager_controls.language_glyph(code)
@@ -30,7 +43,7 @@ init python:
         if renpy.vn_ravager_controls.open_help():
             renpy.notify("Opening the model guide in your browser…")
         else:
-            renpy.show_screen("vn_ravager_help_error")
+            renpy.show_screen("vn_ravager_help_error", _transient=True)
 
     def vn_ravager_open_picker(field):
         screen = "vn_ravager_advanced" if field in ("effort", "concurrency") else "vn_ravager_overlay"
@@ -41,7 +54,7 @@ init python:
                 anchor = (focus.x, focus.y, focus.w, focus.h)
                 if field == "model":
                     renpy.vn_ravager_controls.send("refreshModels")
-                renpy.show_screen("vn_ravager_picker", field=field, anchor=anchor)
+                renpy.show_screen("vn_ravager_picker", field=field, anchor=anchor, _transient=True)
                 return
 
     def vn_ravager_choose(field, value):
@@ -55,6 +68,9 @@ init python:
         panel = drags[0]
         renpy.vn_ravager_controls.move(panel.x, panel.y)
         renpy.restart_interaction()
+
+    def vn_ravager_drag_bounds(x, y):
+        return renpy.vn_ravager_controls.bound_position(x, y, config.screen_width, config.screen_height)
 
     def vn_ravager_short(value, limit=37):
         return value if len(value) <= limit else value[:limit - 1] + u"…"
@@ -110,27 +126,30 @@ style vn_ravager_link_text is vn_ravager_button_text:
 screen vn_ravager_overlay():
     zorder 110
     style_prefix "vn_ravager"
-    $ ui = renpy.vn_ravager_controls
-    $ ready = ui.enabled("provider")
-    $ auto = ui.state.get("auto", True)
-    $ origin = ui.placement(config.screen_width, config.screen_height)
+    $ ready = renpy.vn_ravager_controls.enabled("provider")
+    $ auto = renpy.vn_ravager_controls.state.get("auto", True)
+    $ collapsed = renpy.vn_ravager_controls.collapsed
+    $ origin = renpy.vn_ravager_controls.placement(config.screen_width, config.screen_height)
     if ready:
-        key "ctrl_shift_K_t" action Function(ui.send, "translate")
-    if ui.collapsed:
-        textbutton vn_ravager_caption("+"):
-            pos origin
-            xysize (52, 52)
-            text_size 29
-            text_xalign .5
-            action Function(ui.toggle)
-            id "vn_ravager_expand"
-    else:
-        drag:
-            id "vn_ravager_drag"
-            pos origin
-            drag_handle (0, 0, 119, 59)
-            droppable False
-            dragged vn_ravager_dragged
+        key "ctrl_shift_K_t" action Function(vn_ravager_send, "translate")
+    if collapsed:
+        key "button_select" action vn_ravager_expand_focused capture False
+    drag:
+        id "vn_ravager_drag"
+        drag_name "vn_ravager_panel"
+        pos origin
+        drag_handle ((0, 0, 52, 52) if collapsed else (0, 0, 119, 59))
+        drag_offscreen vn_ravager_drag_bounds
+        droppable False
+        dragged vn_ravager_dragged
+        clicked (Function(vn_ravager_toggle) if collapsed else None)
+        if collapsed:
+            frame:
+                style "vn_ravager_button"
+                padding (0, 0, 0, 0)
+                xysize (52, 52)
+                text vn_ravager_caption("+") style "vn_ravager_button_text" size 29 align (.5, .5)
+        else:
             frame:
                 xsize 466
                 padding (2, 2, 2, 2)
@@ -141,8 +160,8 @@ screen vn_ravager_overlay():
                         spacing 9
                         hbox:
                             spacing 8
-                            text vn_ravager_caption(u"⠿ " + ui.label("language", "Language")) style "vn_ravager_label" size 15 xsize 96 yalign .5
-                            textbutton (vn_ravager_option_caption("language", ui.current("language"), ui.selected_label("language", "English")) + vn_ravager_caption(u"  ▾")):
+                            text vn_ravager_caption(u"⠿ " + renpy.vn_ravager_controls.label("language", "Language")) style "vn_ravager_label" size 15 xsize 96 yalign .5
+                            textbutton (vn_ravager_option_caption("language", renpy.vn_ravager_controls.current("language"), renpy.vn_ravager_controls.selected_label("language", "English")) + vn_ravager_caption(u"  ▾")):
                                 id "vn_ravager_language"
                                 background Frame("vn_ravager_select.png", 10, 10)
                                 xsize 279
@@ -152,9 +171,10 @@ screen vn_ravager_overlay():
                                 id "vn_ravager_collapse"
                                 xsize 39
                                 text_size 23
-                                action Function(ui.toggle)
+                                action Function(vn_ravager_toggle)
                         viewport:
-                            ymaximum min(596, config.screen_height - 92)
+                            yfill False
+                            ymaximum renpy.vn_ravager_controls.body_height(config.screen_height, origin[1])
                             mousewheel True
                             draggable True
                             scrollbars "vertical"
@@ -162,26 +182,26 @@ screen vn_ravager_overlay():
                             vscrollbar_unscrollable "hide"
                             vbox:
                                 spacing 9
-                                if not ui.state:
+                                if not renpy.vn_ravager_controls.state:
                                     text vn_ravager_caption(u"Connecting translator…") style "vn_ravager_label"
                                 else:
-                                    $ localized = ui.state.get("interface", False)
-                                    textbutton vn_ravager_caption((u"☑  " if localized else u"☐  ") + ui.label("interface", "Translate panel interface")):
+                                    $ localized = renpy.vn_ravager_controls.state.get("interface", False)
+                                    textbutton vn_ravager_caption((u"☑  " if localized else u"☐  ") + renpy.vn_ravager_controls.label("interface", "Translate panel interface")):
                                         id "vn_ravager_interface"
                                         style "vn_ravager_link"
                                         text_color "#c4b9ae"
                                         sensitive ready
-                                        action Function(ui.send, "interface", "false" if localized else "true")
+                                        action Function(vn_ravager_send, "interface", "false" if localized else "true")
                                     button:
                                         id "vn_ravager_auto"
                                         xfill True
                                         ysize 54
                                         sensitive ready
-                                        action Function(ui.send, "auto", "false" if auto else "true")
+                                        action Function(vn_ravager_send, "auto", "false" if auto else "true")
                                         fixed:
                                             xysize (409, 42)
-                                            text vn_ravager_caption(ui.label("auto", "Auto translate")) style "vn_ravager_button_text" bold True xmaximum 272 yalign .5
-                                            text vn_ravager_caption(ui.label("autoState", "On" if auto else "Off")) style "vn_ravager_label" xpos 348 xanchor 1.0 yalign .5
+                                            text vn_ravager_caption(renpy.vn_ravager_controls.label("auto", "Auto translate")) style "vn_ravager_button_text" bold True xmaximum 272 yalign .5
+                                            text vn_ravager_caption(renpy.vn_ravager_controls.label("autoState", "On" if auto else "Off")) style "vn_ravager_label" xpos 348 xanchor 1.0 yalign .5
                                             frame:
                                                 pos (358, 7)
                                                 background Frame("vn_ravager_on.png" if auto else "vn_ravager_off.png", 13, 13)
@@ -189,14 +209,14 @@ screen vn_ravager_overlay():
                                                 xysize (50, 28)
                                                 text vn_ravager_caption(u"●") style "vn_ravager_label" size 19 color ("#191a1d" if auto else "#c4b9ae") xalign (1.0 if auto else 0.0) yalign .5
                                     if not auto:
-                                        textbutton vn_ravager_caption(ui.label("translate", "Translate") + "    Ctrl+Shift+T"):
+                                        textbutton vn_ravager_caption(renpy.vn_ravager_controls.label("translate", "Translate") + "    Ctrl+Shift+T"):
                                             id "vn_ravager_translate"
                                             xfill True
                                             background Frame("vn_ravager_on.png", 13, 13)
                                             text_color "#191a1d"
                                             text_xalign .5
-                                            sensitive ready and ui.state.get("canTranslate")
-                                            action Function(ui.send, "translate")
+                                            sensitive ready and renpy.vn_ravager_controls.state.get("canTranslate")
+                                            action Function(vn_ravager_send, "translate")
                                     hbox:
                                         spacing 8
                                         ysize 46
@@ -204,83 +224,83 @@ screen vn_ravager_overlay():
                                             xysize (207, 46)
                                             mousewheel True
                                             draggable True
-                                            text vn_ravager_caption(ui.label("status", "") or ui.label("hint", "")) style "vn_ravager_label" size 15 color "#f8d491"
-                                        textbutton vn_ravager_caption(ui.label("retry", "Retry translation")):
+                                            text vn_ravager_caption(renpy.vn_ravager_controls.label("status", "") or renpy.vn_ravager_controls.label("hint", "")) style "vn_ravager_label" size 15 color "#f8d491"
+                                        textbutton vn_ravager_caption(renpy.vn_ravager_controls.label("retry", "Retry translation")):
                                             id "vn_ravager_retry"
                                             xsize 194
                                             text_size 16
                                             text_xalign .5
-                                            sensitive ready and ui.state.get("canRetry")
-                                            action Function(ui.send, "retry")
-                                    text vn_ravager_caption(ui.label("provider", "Translation service")) style "vn_ravager_label"
-                                    textbutton vn_ravager_caption(ui.selected_label("provider", "Google Translate") + u"  ▾"):
+                                            sensitive ready and renpy.vn_ravager_controls.state.get("canRetry")
+                                            action Function(vn_ravager_send, "retry")
+                                    text vn_ravager_caption(renpy.vn_ravager_controls.label("provider", "Translation service")) style "vn_ravager_label"
+                                    textbutton vn_ravager_caption(renpy.vn_ravager_controls.selected_label("provider", "Google Translate") + u"  ▾"):
                                         id "vn_ravager_provider"
                                         background Frame("vn_ravager_select.png", 10, 10)
                                         xfill True
                                         sensitive ready
                                         action Function(vn_ravager_open_picker, "provider")
-                                    if ui.state.get("openAI"):
-                                        textbutton vn_ravager_caption(ui.selected_label("preset", "Provider preset") + u"  ▾"):
+                                    if renpy.vn_ravager_controls.state.get("openAI"):
+                                        textbutton vn_ravager_caption(renpy.vn_ravager_controls.selected_label("preset", "Provider preset") + u"  ▾"):
                                             id "vn_ravager_preset"
                                             background Frame("vn_ravager_select.png", 10, 10)
                                             xfill True
-                                            sensitive ui.enabled("preset")
+                                            sensitive renpy.vn_ravager_controls.enabled("preset")
                                             action Function(vn_ravager_open_picker, "preset")
-                                        if ui.current("preset") == "custom":
-                                            textbutton vn_ravager_caption(ui.label("endpoint", "API address") + u"  ·  " + vn_ravager_short(ui.current("endpoint"), 27)):
+                                        if renpy.vn_ravager_controls.current("preset") == "custom":
+                                            textbutton vn_ravager_caption(renpy.vn_ravager_controls.label("endpoint", "API address") + u"  ·  " + vn_ravager_short(renpy.vn_ravager_controls.current("endpoint"), 27)):
                                                 id "vn_ravager_endpoint"
                                                 background Frame("vn_ravager_select.png", 10, 10)
                                                 xfill True
                                                 text_size 16
-                                                sensitive ui.enabled("endpoint")
-                                                action Function(vn_ravager_edit, "endpoint", ui.label("endpoint", "API address"), 2048)
-                                        textbutton vn_ravager_caption(vn_ravager_short(ui.selected_label("model", ui.label("chooseModel", "Model"))) + u"  ▾"):
+                                                sensitive renpy.vn_ravager_controls.enabled("endpoint")
+                                                action Function(vn_ravager_edit, "endpoint", renpy.vn_ravager_controls.label("endpoint", "API address"), 2048)
+                                        textbutton vn_ravager_caption(vn_ravager_short(renpy.vn_ravager_controls.selected_label("model", renpy.vn_ravager_controls.label("chooseModel", "Model"))) + u"  ▾"):
                                             id "vn_ravager_model"
                                             background Frame("vn_ravager_select.png", 10, 10)
                                             xfill True
-                                            sensitive ui.enabled("model")
+                                            sensitive renpy.vn_ravager_controls.enabled("model")
                                             action Function(vn_ravager_open_picker, "model")
                                         hbox:
                                             spacing 8
-                                            text vn_ravager_caption(ui.label("question", "")) style "vn_ravager_label" size 14 yalign .5 xmaximum 282
-                                            textbutton vn_ravager_caption(ui.label("help", "How it works")):
+                                            text vn_ravager_caption(renpy.vn_ravager_controls.label("question", "")) style "vn_ravager_label" size 14 yalign .5 xmaximum 282
+                                            textbutton vn_ravager_caption(renpy.vn_ravager_controls.label("help", "How it works")):
                                                 id "vn_ravager_help"
                                                 style "vn_ravager_link"
                                                 text_underline True
                                                 text_xmaximum 134
                                                 action Function(vn_ravager_help)
-                                        text vn_ravager_caption(ui.label("key", "API key")) style "vn_ravager_label" size 15
-                                        textbutton vn_ravager_caption(ui.label("change" if ui.state.get("savedKey") else "keyPlaceholder", "API key")):
+                                        text vn_ravager_caption(renpy.vn_ravager_controls.label("key", "API key")) style "vn_ravager_label" size 15
+                                        textbutton vn_ravager_caption(renpy.vn_ravager_controls.label("change" if renpy.vn_ravager_controls.state.get("savedKey") else "keyPlaceholder", "API key")):
                                             id "vn_ravager_key"
                                             background Frame("vn_ravager_select.png", 10, 10)
                                             hover_background Frame("vn_ravager_input.png", 10, 10)
                                             xfill True
                                             text_xalign 0.0
                                             text_size 16
-                                            sensitive ui.enabled("key")
+                                            sensitive renpy.vn_ravager_controls.enabled("key")
                                             action Function(vn_ravager_edit, "key", "API key", 8192)
-                                        textbutton vn_ravager_caption(u"›  " + ui.label("advanced", "Advanced")):
+                                        textbutton vn_ravager_caption(u"›  " + renpy.vn_ravager_controls.label("advanced", "Advanced")):
                                             id "vn_ravager_advanced"
                                             style "vn_ravager_link"
                                             sensitive ready
-                                            action Show("vn_ravager_advanced")
+                                            action ShowTransient("vn_ravager_advanced")
                                     add Solid("#5c5149") xsize 410 ysize 1
-                                    text vn_ravager_caption(ui.label("cache", "Cache")) style "vn_ravager_label" size 16
+                                    text vn_ravager_caption(renpy.vn_ravager_controls.label("cache", "Cache")) style "vn_ravager_label" size 16
                                     hbox:
-                                        textbutton vn_ravager_caption(ui.label("copy", "Copy log")):
+                                        textbutton vn_ravager_caption(renpy.vn_ravager_controls.label("copy", "Copy log")):
                                             id "vn_ravager_copy"
                                             style "vn_ravager_link"
                                             xsize 142
-                                            sensitive ready and ui.state.get("canCopy")
-                                            action Function(ui.send, "copy")
-                                        textbutton vn_ravager_caption(ui.label("clear", "Clear cache and log")):
+                                            sensitive ready and renpy.vn_ravager_controls.state.get("canCopy")
+                                            action Function(vn_ravager_send, "copy")
+                                        textbutton vn_ravager_caption(renpy.vn_ravager_controls.label("clear", "Clear cache and log")):
                                             id "vn_ravager_clear"
                                             style "vn_ravager_link"
                                             text_color "#ffada0"
                                             text_xalign 1.0
                                             xsize 267
-                                            sensitive ready and ui.state.get("canClear")
-                                            action Show("vn_ravager_clear")
+                                            sensitive ready and renpy.vn_ravager_controls.state.get("canClear")
+                                            action ShowTransient("vn_ravager_clear")
                                     frame:
                                         padding (8, 6, 8, 6)
                                         background Frame("vn_ravager_button.png", 10, 10)
@@ -311,8 +331,7 @@ screen vn_ravager_picker(field, anchor):
     zorder 121
     style_prefix "vn_ravager"
     key "game_menu" action Hide("vn_ravager_picker")
-    $ ui = renpy.vn_ravager_controls
-    $ origin, bounds, items, row, offset = ui.picker(field, anchor, config.screen_width, config.screen_height)
+    $ origin, bounds, items, row, offset = renpy.vn_ravager_controls.picker(field, anchor, config.screen_width, config.screen_height)
     $ scrolling = len(items) * row > bounds[1] - 8
     button:
         background None
@@ -344,8 +363,8 @@ screen vn_ravager_picker(field, anchor):
                         xfill True
                         ysize row
                         tooltip (caption if len(caption) > 41 else None)
-                        sensitive ui.enabled(field)
-                        selected code == ui.current(field)
+                        sensitive renpy.vn_ravager_controls.enabled(field)
+                        selected code == renpy.vn_ravager_controls.current(field)
                         action [Hide("vn_ravager_picker"), Function(vn_ravager_choose, field, code)]
     if GetTooltip():
         frame:
@@ -360,8 +379,7 @@ screen vn_ravager_advanced():
     zorder 120
     style_prefix "vn_ravager"
     key "game_menu" action Hide("vn_ravager_advanced")
-    $ ui = renpy.vn_ravager_controls
-    $ ready = ui.enabled("provider")
+    $ ready = renpy.vn_ravager_controls.enabled("provider")
     frame:
         xalign .98
         ypos 20
@@ -369,45 +387,45 @@ screen vn_ravager_advanced():
         vbox:
             spacing 12
             hbox:
-                text vn_ravager_caption(ui.label("advanced", "Advanced")) style "vn_ravager_label" size 22 xsize 586 yalign .5
+                text vn_ravager_caption(renpy.vn_ravager_controls.label("advanced", "Advanced")) style "vn_ravager_label" size 22 xsize 586 yalign .5
                 textbutton vn_ravager_caption(u"×") action Hide("vn_ravager_advanced") id "vn_ravager_close_advanced"
-            if ui.current("preset") != "custom":
-                text vn_ravager_caption(ui.label("endpoint", "API address") + u"   " + ui.current("endpoint")) style "vn_ravager_label"
-            text vn_ravager_caption(ui.label("parameters", "Model parameters")) style "vn_ravager_label"
+            if renpy.vn_ravager_controls.current("preset") != "custom":
+                text vn_ravager_caption(renpy.vn_ravager_controls.label("endpoint", "API address") + u"   " + renpy.vn_ravager_controls.current("endpoint")) style "vn_ravager_label"
+            text vn_ravager_caption(renpy.vn_ravager_controls.label("parameters", "Model parameters")) style "vn_ravager_label"
             hbox:
                 spacing 10
                 for field, label in (("effort", "Reasoning effort"), ("concurrency", "Parallel requests")):
                     vbox:
                         spacing 6
-                        text vn_ravager_caption(ui.label(field, label)) style "vn_ravager_label" xsize 310
-                        textbutton vn_ravager_caption(ui.selected_label(field, label) + u"  ▾"):
+                        text vn_ravager_caption(renpy.vn_ravager_controls.label(field, label)) style "vn_ravager_label" xsize 310
+                        textbutton vn_ravager_caption(renpy.vn_ravager_controls.selected_label(field, label) + u"  ▾"):
                             id ("vn_ravager_" + field)
                             xsize 310
-                            sensitive ui.enabled(field)
+                            sensitive renpy.vn_ravager_controls.enabled(field)
                             action Function(vn_ravager_open_picker, field)
-            text vn_ravager_caption(ui.label("notice", "")) style "vn_ravager_label" size 16
-            textbutton vn_ravager_caption(ui.label("prompt", "System prompt")):
+            text vn_ravager_caption(renpy.vn_ravager_controls.label("notice", "")) style "vn_ravager_label" size 16
+            textbutton vn_ravager_caption(renpy.vn_ravager_controls.label("prompt", "System prompt")):
                 id "vn_ravager_prompt"
                 xfill True
                 sensitive ready
-                action Function(vn_ravager_edit, "prompt", ui.label("prompt", "System prompt"), 12000)
-            textbutton vn_ravager_caption(ui.label("resetPrompt", "Restore default")):
+                action Function(vn_ravager_edit, "prompt", renpy.vn_ravager_controls.label("prompt", "System prompt"), 12000)
+            textbutton vn_ravager_caption(renpy.vn_ravager_controls.label("resetPrompt", "Restore default")):
                 style "vn_ravager_link"
                 sensitive ready
-                action Function(ui.send, "resetPrompt")
-            text vn_ravager_caption(ui.label("site", "VN Revival glossary") + u"   ·   " + ui.label("siteStatus", "")) style "vn_ravager_label"
-            if ui.current("site"):
+                action Function(vn_ravager_send, "resetPrompt")
+            text vn_ravager_caption(renpy.vn_ravager_controls.label("site", "VN Revival glossary") + u"   ·   " + renpy.vn_ravager_controls.label("siteStatus", "")) style "vn_ravager_label"
+            if renpy.vn_ravager_controls.current("site"):
                 viewport:
                     ysize 282
                     mousewheel True
                     draggable True
                     scrollbars "vertical"
-                    text vn_ravager_caption(ui.current("site")) style "vn_ravager_label"
-            textbutton vn_ravager_caption(ui.label("local", "Local overrides")):
+                    text vn_ravager_caption(renpy.vn_ravager_controls.current("site")) style "vn_ravager_label"
+            textbutton vn_ravager_caption(renpy.vn_ravager_controls.label("local", "Local overrides")):
                 id "vn_ravager_glossary"
                 xfill True
                 sensitive ready
-                action Function(vn_ravager_edit, "glossary", ui.label("local", "Local overrides"), 8000)
+                action Function(vn_ravager_edit, "glossary", renpy.vn_ravager_controls.label("local", "Local overrides"), 8000)
 
 screen vn_ravager_clear():
     modal True
@@ -421,7 +439,7 @@ screen vn_ravager_clear():
             text vn_ravager_caption(renpy.vn_ravager_controls.label("clear", "Clear cache and log") + "?") style "vn_ravager_label"
             hbox:
                 spacing 8
-                textbutton vn_ravager_caption("OK") action [Hide("vn_ravager_clear"), Function(renpy.vn_ravager_controls.send, "clear")]
+                textbutton vn_ravager_caption("OK") action [Hide("vn_ravager_clear"), Function(vn_ravager_send, "clear")]
                 textbutton vn_ravager_caption("Cancel") action Hide("vn_ravager_clear")
 
 screen vn_ravager_help_error():
