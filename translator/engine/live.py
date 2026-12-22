@@ -353,7 +353,7 @@ PUBLIC_NAMES = {
     "nameWolfgirl": ("Wolfgirl", "Naho"),
     "namepov": ("You", "Ravager"),
     "titlepov": ("Master",),
-    "titlepovFangirl": (),
+    "titlepovFangirl": ("Dragon",),
 }
 
 

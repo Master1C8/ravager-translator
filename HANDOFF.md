@@ -70,3 +70,9 @@ The regular catalog release and the share page were published on December 23, 20
 | macOS | 203 | 92,854,374 | `0723bab757639bcf819e25895bd31a1211eace613695d43ea603ac01e0bab668` |
 
 All 31 canonical pages showed the intended 0.1.5 changelog description and retained the 0.1.3 entry. All 186 published screenshot positions retained their previous images. The release evidence is in SiteForMods commit `67b315deca7a7f82da7f657198f8f6148bd283e8`. The public release panel will use that registry after an application deployment.
+
+## 0.1.6 dialogue with the default Dragon title
+
+Ravager 7.0.0a initializes `titlepovFangirl` to `Dragon`. The adapter treated that built-in value as player-entered. In a line with an interpolated pause, this blocked the entire dialogue when it contained the literal word “dragon,” including Adeline’s account of the previous dragon in Act I. The built-in title now passes the public-value check. Player-entered titles and names retain the existing privacy guard.
+
+The authenticated loopback regression reproduces the missing translation with a built-in title and checks both sides of the interpolated pause. It also checks that a matching private name in another paused line never reaches the helper. Native verification with Luna remains open.

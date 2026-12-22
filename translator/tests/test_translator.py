@@ -336,7 +336,8 @@ class EngineTests(unittest.TestCase):
             screens.add(name)
 
         renpy = SimpleNamespace(
-            store=SimpleNamespace(namepov="Private Name", persistent=SimpleNamespace(cpspt=0.5),
+            store=SimpleNamespace(namepov="Private Name", titlepovFangirl="Dragon",
+                                  persistent=SimpleNamespace(cpspt=0.5),
                                   gui=SimpleNamespace(accent_color="#ff0000")),
             game=SimpleNamespace(preferences=SimpleNamespace(language=None)),
             character=SimpleNamespace(ADVCharacter=Character),
@@ -369,10 +370,14 @@ class EngineTests(unittest.TestCase):
         choice = Text("{color=#ff0000}Temperance{/color}: you save time.", style="choice_button_text")
         choice.text_parameter = ["{color=[gui.accent_color]}Temperance{/color}: you save time."]
         choice.start = choice.end = None
-        paused = Text(Character().prefix_suffix("what", "", "First.{w=[persistent.cpspt]} Second.", ""))
-        paused.end = len("First.")
-        self.assertEqual(paused.render(640, 100, 0, 0), "First.")
-        for original in (view, typed, interpolated, unknown, slow, choice):
+        first_segment, second_segment = '"The dragon has flown.', 'The court still waits."'
+        paused = Text(Character().prefix_suffix("what", "", first_segment + "{w=[persistent.cpspt]} "
+                                               + second_segment, ""))
+        paused.end = len(first_segment)
+        private_pause = Text(Character().prefix_suffix(
+            "what", "", "Private Name stays here.{w=[persistent.cpspt]} Keep waiting.", ""))
+        self.assertEqual(paused.render(640, 100, 0, 0), first_segment)
+        for original in (view, typed, interpolated, unknown, slow, choice, private_pause):
             self.assertEqual(original.render(640, 100, 0, 0), original.text[0])
         screens.add("save")
         save = Text("Private save label", style="slot_name_text")
@@ -389,9 +394,9 @@ class EngineTests(unittest.TestCase):
         callbacks[0]()
         self.assertTrue(wait_for(lambda: JOB["id"] in server.panel.visible))
         captured = {job["source"] for job in server.panel.visible.values()}
-        self.assertEqual(captured, {SOURCE, "Settling in.", "Hello,", "First.", "Temperance",
+        self.assertEqual(captured, {SOURCE, "Settling in.", "Hello,", first_segment, "Temperance",
                                     "you save time.", "Load", "Quick", "empty slot"})
-        fixture = {"Hello,": "QA", "First.": "Longer first marker.", "Second.": "End marker.",
+        fixture = {"Hello,": "QA", first_segment: "Longer first marker.", second_segment: "End marker.",
                    "Temperance": "Patience", "you save time.": "time saved.",
                    "Load": "Load marker", "Quick": "Quick marker", "empty slot": "Empty marker"}
         hot = Text("Warm line.", slow=True)
@@ -435,12 +440,12 @@ class EngineTests(unittest.TestCase):
             self.assertEqual(unknown.render(640, 100, 0, 0), unknown.text[0])
             self.assertEqual(interpolated.text, ["Hello, Private Name!"])
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], paused) == "Longer first marker."))
-            self.assertNotIn("Second.", {job["source"] for job in server.panel.visible.values()})
-            self.assertEqual((paused.start, paused.end), (0, len("First.")))
+            self.assertNotIn(second_segment, {job["source"] for job in server.panel.visible.values()})
+            self.assertEqual((paused.start, paused.end), (0, len(first_segment)))
             paused.start, paused.end = paused.end, len(paused.text[0])
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], paused) ==
                                      "Longer first marker.{w=0.5} End marker."))
-            self.assertEqual(paused.text, ["First.{w=0.5} Second."])
+            self.assertEqual(paused.text, [first_segment + "{w=0.5} " + second_segment])
             server.panel.exchange(server.panel.visible, dict(id=2, action="language", value="en"))
         self.assertEqual(view.text, [SOURCE])
         self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], view) == SOURCE))
