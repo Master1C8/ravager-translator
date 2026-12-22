@@ -48,6 +48,6 @@ The release evidence is in SiteForMods commit `d011a682e0a1255f5945fa36b9e71d84f
 
 ## 0.1.4 choice and file-menu repair
 
-Ravager uses `gui.accent_color` and `gui.stat_color` inside Ren'Py color tags. The adapter recognizes only these known GUI substitutions and requires their literal resolved text to match before collecting a fragment. Public save/load navigation, headings, pagination labels, and empty-slot labels can be translated when their original style and text match. Save names, timestamps, editable page names, and input screens stay private. The display copy preserves the original color tags and button actions.
+Ravager uses `gui.accent_color` and `gui.stat_color` inside Ren'Py color tags. The adapter recognizes only these known GUI substitutions and requires their literal resolved text to match before collecting a fragment. Public save/load navigation, headings, pagination labels, and empty-slot labels can be translated when their original style and text match. Save names, timestamps, editable page names, and input screens stay private. The display copy preserves the original color tags and button actions. Translated game-menu headings use the bundled Noto Sans because the original decorative font has no Cyrillic glyphs.
 
 The 31-test suite passed, including the authenticated loopback fixture for choice rendering, file-menu labels, and the overlapping case of a save named `Load`. The existing player session remains on 0.1.3. Verification of 0.1.4 in the native game screens is pending.

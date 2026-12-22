@@ -460,6 +460,9 @@ def install(renpy):
         if entry is None or entry[:3] != (translated, text.style, style_key):
             clone = copy(text)
             clone.style = translation_style(text.style, code)
+            if file_menu_styles.get(text) == "game_menu_label_text":
+                # The original decorative title font has no Cyrillic glyphs.
+                clone.style.font = "NotoSans-Medium.ttf"
             clone.text = [translated]
             clone.start, clone.end = clone_start, clone_end
             clone.slow_done = clone.slow_done_time = None

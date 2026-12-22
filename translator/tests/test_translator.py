@@ -282,6 +282,8 @@ class EngineTests(unittest.TestCase):
                 server.shutdown()
 
     def check_fake_text(self, server):
+        rendered_fonts = {}
+
         class Style(SimpleNamespace):
             def copy(self):
                 return Style(**vars(self))
@@ -294,10 +296,12 @@ class EngineTests(unittest.TestCase):
                 self.start = 0
                 self.end = len(value)
                 self.slow = slow
-                self.style = Style(prefix="idle_")
+                self.style = Style(prefix="idle_", font="anotherdanger.otf" if style == "game_menu_label_text" else None)
 
             def render(self, width, height, st, at):
-                return self.text[0][:self.end]
+                result = self.text[0][:self.end]
+                rendered_fonts[result] = self.style.font
+                return result
 
         class Input(Text):
             pass
@@ -353,11 +357,12 @@ class EngineTests(unittest.TestCase):
         screens.add("save")
         save = Text("Private save label", style="slot_name_text")
         overlapping_name = Text("Load", style="slot_name_text")
+        heading = Text("Load", style="game_menu_label_text")
         public_labels = (Text("Load", style="navigation_button_text"),
                          Text("{#quick_page}Quick", style="page_button_text"),
                          Text("empty slot", style="slot_time_text"))
         date = Text("Monday, December 22 2026, 12:00", style="slot_time_text")
-        for label in (*public_labels, overlapping_name, date):
+        for label in (*public_labels, overlapping_name, heading, date):
             self.assertEqual(label.render(640, 100, 0, 0), label.text[0])
         self.assertEqual(save.render(640, 100, 0, 0), "Private save label")
         screens.clear()
@@ -378,6 +383,9 @@ class EngineTests(unittest.TestCase):
             screens.add("load")
             for label, expected in zip(public_labels, ("Load marker", "{#quick_page}Quick marker", "Empty marker")):
                 self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], label) == expected))
+            self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], heading) == "Load marker"))
+            self.assertEqual(rendered_fonts["Load marker"], "NotoSans-Medium.ttf")
+            self.assertEqual(heading.style.font, "anotherdanger.otf")
             self.assertEqual(overlapping_name.render(640, 100, 0, 0), "Load")
             self.assertEqual(date.render(640, 100, 0, 0), date.text[0])
             screens.add("savegameName")
