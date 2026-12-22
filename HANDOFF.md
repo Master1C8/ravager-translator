@@ -20,7 +20,7 @@
 | macOS dialogue rendering | Selected the Russian target through the isolated local bridge and observed the bundled app render all three seeded markers in the original game's timed introduction line. The game ran through both timed pauses. The picker opened in the native UI. Selection through the picker was unverified. |
 | macOS save/load | With the original 7.0.0a game on Apple silicon and a synthetic scene in an isolated offline profile, clicking an empty native Save slot under 0.1.1 reproduced the `NativeControls` pickling error. Under 0.1.2 the same click created a valid save with the panel open. After changing the scene state, clicking the slot in the native Load menu and confirming restored the saved state with the panel visible. The save payload contained no translator adapter or overlay references. |
 | Remaining acceptance | Live external requests, native Windows runtime, Intel macOS runtime, and visual review across all languages are pending. |
-| Site upload | Unrun. |
+| Site upload | Windows and macOS 0.1.3 attached to the public beta card. Both public ZIPs were downloaded and matched their exact local SHA-256 and size. |
 
 Official game resources and glossary work files stay outside Git. Keep the exact original inputs until player acceptance is finished. Source-only archival is pending.
 
@@ -34,3 +34,14 @@ Built from the 0.1.3 source changes in the canonical checkout on top of `e64b3c2
 | `Ravager-Translator-0.1.3-Windows-local.zip` | 66,506,455 | `d1ef45ffbf1f79539e9f34ee3aa9b329c5eff27d6f6e1888555a0ca24e4c397a` |
 
 The ZIPs with a `-local` suffix are the original test artifacts. Generate distributable ZIPs through `translator/scripts/build.py` after pushing the exact canonical source commit. The recipe checks source identity and records it in each archive.
+
+## VN Revival delivery
+
+The published 0.1.3 ZIPs were built from public source commit `5a3c930077b1ecec696210728ba1492bf7cbbf55`. Both release ZIPs passed the extracted-helper fixture covering the local bridge, credentials, and cache. Native game acceptance remains as recorded above for the earlier local build artifacts.
+
+| Platform | VN Revival upload | Bytes | SHA-256 |
+| --- | --- | --- | --- |
+| Windows | 200 | 66,466,543 | `eadee310e200770b58729c54d7197c6e4a95e6441b508213cf01c9e55312c050` |
+| macOS | 201 | 92,851,987 | `3e318e510ff490acc221f76d6e9b0cb88ff72be1c4ae8c40c6fc3c856c26bb54` |
+
+The release evidence is in SiteForMods commit `d011a682e0a1255f5945fa36b9e71d84fe6d3b0a`. The public beta page renders both downloads. Display of the registered checksums and source links in the public evidence panel awaits an application deployment.
