@@ -22,7 +22,7 @@
 | Remaining acceptance | Live external requests, native Windows runtime, Intel macOS runtime, and visual review across all languages are pending. |
 | Site upload | Windows and macOS 0.1.3 attached to the public beta card. Both public ZIPs were downloaded and matched their exact local SHA-256 and size. |
 
-Official game resources and glossary work files stay outside Git. Keep the exact original inputs until player acceptance is finished. Source-only archival is pending.
+Official game resources are distributed separately. The final glossary is in `translator/glossary`. See the [source recovery record](archive/README.md) for the retained original game ZIP, release artifacts, and archival checks.
 
 ## Local build receipt
 
