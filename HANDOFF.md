@@ -94,3 +94,11 @@ The loopback renderer fixture checks the height and width bounds, caption comple
 Ravager's status rows interpolate stock descriptors, number fields, and interface colors. The previous adapter rejected those interpolations. The status-specific path verifies the native text style and resolves only known status fields. It sends a whole sentence with markers for highlighted phrases and keeps live numeric values local. The helper rejects responses with missing or changed markers before caching. When a statistic changes, the adapter can reuse the translation and insert its new value and color from the current game display.
 
 The renderer fixture covers markup restoration and rejection of unrecognized values. The packaged helper fixture exercises the OpenAI-compatible prompt and markers through a loopback endpoint. Native acceptance with Luna remains open.
+
+### VN Revival delivery for 0.1.9
+
+The visible release at `https://vnrevival.fun/ru/games/ravager` uses Windows upload 204 and macOS upload 205. Both public downloads matched the local ZIPs byte for byte. The new changelog entry matched the reviewed text on all 31 locale pages, and the earlier entries were preserved.
+
+The build source is `5822ceba5a10e7c9bc8a293fdb6097f6ec183c39`. SiteForMods commit `2982bea7` records both archive identities, SHA-256 values, and the all-locale release evidence review. The live release panel will pick up those records with the next application deployment.
+
+The extracted macOS 0.1.9 launcher opened the original game with the saved Russian Luna profile, and its first translation request succeeded. That check covered startup and provider connectivity.
