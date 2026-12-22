@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "repository": "Master1C8/ravager-translator",
+  "recoveryRelease": "storage-recovery-2026-12-23",
+  "artifactVersion": "0.1.9",
+  "buildSourceCommit": "5822ceba5a10e7c9bc8a293fdb6097f6ec183c39",
+  "siteEvidenceCommit": "2982bea7",
+  "socialEvidenceCommit": "ed6ef9e2",
+  "game": {
+    "version": "7.0.0a",
+    "officialSource": "https://4minutewarning.itch.io/ravager",
+    "macOSArchive": "Ravager-7.0.0a-mac.zip",
+    "bytes": 7200670080,
+    "sha256": "ceefab70a2fc6f18a58d0c5efc91fb246c8bfa6e0bfcb89dd954158e10081617"
+  },
+  "assets": [
+    {
+      "name": "Ravager-Translator-0.1.9-Windows.zip",
+      "role": "published-windows",
+      "bytes": 66472074,
+      "sha256": "3a5a035f3dd32e2345aec78c6db2c9660fc41d1e767c1a77eae248eb74fab838",
+      "publishedFileId": "204"
+    },
+    {
+      "name": "Ravager-Translator-0.1.9-macOS.zip",
+      "role": "published-macos",
+      "bytes": 92857513,
+      "sha256": "26605c57f2f89551e093febf1ed65567870bd8041398989db071834c79aa8d07",
+      "publishedFileId": "205"
+    },
+    {
+      "name": "Ravager-7.0.0a-31-languages-186-PNG.zip",
+      "role": "final-gallery-originals",
+      "bytes": 535563450,
+      "sha256": "7403823af2230daf0ecb41f356620a5310aa323e230751494ac67828372de9f3"
+    }
+  ]
+}

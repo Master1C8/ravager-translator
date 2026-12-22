@@ -1,0 +1,314 @@
+{
+  "game": "Ravager 7.0.0a",
+  "scenes": {
+    "01": {
+      "id": "emergence_2_2_c29bcb87",
+      "source": "You look down at your limbs. They are covered in scales, and tipped with cruel talons. Fire burns in your belly.",
+      "file": "code/script/Act I/c1.rpyc",
+      "line": 193
+    },
+    "02": {
+      "id": "court_12_8ed622b6",
+      "source": "And then the wind catches beneath your wings.",
+      "file": "code/script/Act I/c1.rpyc",
+      "line": 1865
+    },
+    "03": {
+      "id": "streets_9_2_e8d76b97",
+      "source": "Snapping your attention to the survivor, you let loose a roar.",
+      "file": "code/script/Act I/c1.rpyc",
+      "line": 2141
+    },
+    "04": {
+      "id": "c2_wildlands_victory_1_22d8f5fa",
+      "source": "Your glance turns up to the pack of wolfmen and beasts that surround you. Dozens of hungry animal eyes glint back at you in the moonlight.",
+      "file": "code/script/Act II/c2_lowlands.rpyc",
+      "line": 4146
+    },
+    "05": {
+      "id": "c3_wolfgirl_capture_badcb9d5",
+      "source": "Tell me, scaled wolf. You would call yourself alpha. The pack must serve the alpha. But the alpha must also serve the pack.",
+      "file": "code/script/Act III/Captives/c3_captives_wolfgirl.rpyc",
+      "line": 57
+    },
+    "06": {
+      "id": "c4_capital_wolfmen_outfitting_c1_7dbe3e50",
+      "source": "A rumble becomes a growl, becomes a roar, a howl, a detonation of will – and the inky sky roils with your voice!",
+      "file": "code/script/Act IV/War/c4_capital_prep.rpyc",
+      "line": 585
+    }
+  },
+  "targetLocales": [
+    {
+      "code": "zh",
+      "name": "Chinese (Simplified)",
+      "eburon": "埃布隆"
+    },
+    {
+      "code": "es",
+      "name": "Spanish",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "es-419",
+      "name": "Latin American Spanish",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "pt-BR",
+      "name": "Portuguese (Brazilian)",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "ja",
+      "name": "Japanese",
+      "eburon": "エブロン"
+    },
+    {
+      "code": "de",
+      "name": "German",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "ko",
+      "name": "Korean",
+      "eburon": "에부론"
+    },
+    {
+      "code": "fr",
+      "name": "French",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "tr",
+      "name": "Turkish",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "pl",
+      "name": "Polish",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "zh-TW",
+      "name": "Chinese (Traditional)",
+      "eburon": "埃布隆"
+    },
+    {
+      "code": "it",
+      "name": "Italian",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "th",
+      "name": "Thai",
+      "eburon": "เอเบอรอน"
+    },
+    {
+      "code": "vi",
+      "name": "Vietnamese",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "id",
+      "name": "Indonesian",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "uk",
+      "name": "Ukrainian",
+      "eburon": "Ебурон"
+    },
+    {
+      "code": "ar",
+      "name": "Arabic",
+      "eburon": "إيبورون"
+    },
+    {
+      "code": "cs",
+      "name": "Czech",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "hu",
+      "name": "Hungarian",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "nl",
+      "name": "Dutch",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "fa",
+      "name": "Persian",
+      "eburon": "ابورون"
+    },
+    {
+      "code": "ro",
+      "name": "Romanian",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "hi",
+      "name": "Hindi",
+      "eburon": "एबुरॉन"
+    },
+    {
+      "code": "fil",
+      "name": "Filipino",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "el",
+      "name": "Greek",
+      "eburon": "Έμπουρον"
+    },
+    {
+      "code": "bg",
+      "name": "Bulgarian",
+      "eburon": "Ебурон"
+    },
+    {
+      "code": "sr",
+      "name": "Serbian",
+      "eburon": "Ебурон"
+    },
+    {
+      "code": "sw",
+      "name": "Swahili",
+      "eburon": "Eburon"
+    },
+    {
+      "code": "he",
+      "name": "Hebrew",
+      "eburon": "אבורון"
+    }
+  ],
+  "catalog": [
+    {
+      "code": "en",
+      "name": "English"
+    },
+    {
+      "code": "zh",
+      "name": "Chinese (Simplified)"
+    },
+    {
+      "code": "ru",
+      "name": "Russian"
+    },
+    {
+      "code": "es",
+      "name": "Spanish"
+    },
+    {
+      "code": "es-419",
+      "name": "Latin American Spanish"
+    },
+    {
+      "code": "pt-BR",
+      "name": "Portuguese (Brazilian)"
+    },
+    {
+      "code": "ja",
+      "name": "Japanese"
+    },
+    {
+      "code": "de",
+      "name": "German"
+    },
+    {
+      "code": "ko",
+      "name": "Korean"
+    },
+    {
+      "code": "fr",
+      "name": "French"
+    },
+    {
+      "code": "tr",
+      "name": "Turkish"
+    },
+    {
+      "code": "pl",
+      "name": "Polish"
+    },
+    {
+      "code": "zh-TW",
+      "name": "Chinese (Traditional)"
+    },
+    {
+      "code": "it",
+      "name": "Italian"
+    },
+    {
+      "code": "th",
+      "name": "Thai"
+    },
+    {
+      "code": "vi",
+      "name": "Vietnamese"
+    },
+    {
+      "code": "id",
+      "name": "Indonesian"
+    },
+    {
+      "code": "uk",
+      "name": "Ukrainian"
+    },
+    {
+      "code": "ar",
+      "name": "Arabic"
+    },
+    {
+      "code": "cs",
+      "name": "Czech"
+    },
+    {
+      "code": "hu",
+      "name": "Hungarian"
+    },
+    {
+      "code": "nl",
+      "name": "Dutch"
+    },
+    {
+      "code": "fa",
+      "name": "Persian"
+    },
+    {
+      "code": "ro",
+      "name": "Romanian"
+    },
+    {
+      "code": "hi",
+      "name": "Hindi"
+    },
+    {
+      "code": "fil",
+      "name": "Filipino"
+    },
+    {
+      "code": "el",
+      "name": "Greek"
+    },
+    {
+      "code": "bg",
+      "name": "Bulgarian"
+    },
+    {
+      "code": "sr",
+      "name": "Serbian"
+    },
+    {
+      "code": "sw",
+      "name": "Swahili"
+    },
+    {
+      "code": "he",
+      "name": "Hebrew"
+    }
+  ]
+}
