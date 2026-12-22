@@ -28,7 +28,7 @@ RTL = re.compile(r"[\u0590-\u08ff]+")
 FORMAT = re.compile(
     r"({/?(?:b|i|u|s|plain|alt|noalt|color(?:=#[0-9a-fA-F]{3,8})?|size(?:=[+-]?\d+)?)}"
     r"|{[#](?:goofy|sfw|auto_page|quick_page)}|{image=inline:side [A-Za-z0-9_ -]{1,80}}"
-    r"|{(?:w|p|nw)(?:=\d+(?:\.\d+)?)?}|{fast})"
+    r"|{(?:w|p|nw)(?:=\d+(?:\.\d+)?)?}|{fast}|(?<={/color}):[ \t]+)"
 )
 NAME_FIELDS = (
     "nameBoof", "nameDrunk", "nameFangirl", "nameFarmer", "nameHunter",
@@ -368,9 +368,10 @@ def install(renpy):
         original_text_init(text, *args, **kwargs)
         # Ren'Py passes the named style into Text and then wraps it in a Style
         # instance. Remember the original name for trusted menu labels only.
-        style = kwargs.get("style")
-        if type(text) is text_class and isinstance(style, str) and style in FILE_MENU_LABELS:
-            file_menu_styles[text] = style
+        if type(text) is text_class:
+            style = renpy.style.get_tuple_name(kwargs.get("style"))
+            if style and style[0] in FILE_MENU_LABELS:
+                file_menu_styles[text] = style[0]
 
     def prefix(character, thing, prefix_text, body, suffix):
         resolved = original_prefix(character, thing, prefix_text, body, suffix)

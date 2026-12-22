@@ -265,7 +265,7 @@ class EngineTests(unittest.TestCase):
         template = "{color=[gui.accent_color]}Temperance{/color}: {color=[gui.stat_color]}saves time{/color}."
         resolved = "{color=#ff0000}Temperance{/color}: {color=#808080}saves time{/color}."
         self.assertEqual(live.resolved_segments(template, resolved, store),
-                         ["", "{color=#ff0000}", "Temperance", "{/color}", ": ",
+                         ["", "{color=#ff0000}", "Temperance", "{/color}", "", ": ", "",
                           "{color=#808080}", "saves time", "{/color}", "."])
         self.assertIsNone(live.resolved_segments(template, resolved.replace("#808080", "#123456"), store))
         self.assertIsNone(live.resolved_segments(template.replace("stat_color", "unknown"), resolved, store))
@@ -288,6 +288,11 @@ class EngineTests(unittest.TestCase):
             def copy(self):
                 return Style(**vars(self))
 
+        def style_name(style):
+            if isinstance(style, str):
+                return (style,)
+            return getattr(style, "name", None)
+
         class Text:
             def __init__(self, value=SOURCE, slow=False, style=None):
                 self.text = [value]
@@ -296,7 +301,7 @@ class EngineTests(unittest.TestCase):
                 self.start = 0
                 self.end = len(value)
                 self.slow = slow
-                self.style = Style(prefix="idle_", font="anotherdanger.otf" if style == "game_menu_label_text" else None)
+                self.style = Style(prefix="idle_", font="anotherdanger.otf" if style_name(style) == ("game_menu_label_text",) else None)
 
             def render(self, width, height, st, at):
                 result = self.text[0][:self.end]
@@ -324,6 +329,7 @@ class EngineTests(unittest.TestCase):
             game=SimpleNamespace(preferences=SimpleNamespace(language=None)),
             character=SimpleNamespace(ADVCharacter=Character),
             text=SimpleNamespace(text=SimpleNamespace(Text=Text)),
+            style=SimpleNamespace(get_tuple_name=style_name),
             get_screen=lambda name: name if name in screens else None,
             show_screen=show_screen,
             redraw=lambda *_args: None,
@@ -357,9 +363,9 @@ class EngineTests(unittest.TestCase):
         screens.add("save")
         save = Text("Private save label", style="slot_name_text")
         overlapping_name = Text("Load", style="slot_name_text")
-        heading = Text("Load", style="game_menu_label_text")
-        public_labels = (Text("Load", style="navigation_button_text"),
-                         Text("{#quick_page}Quick", style="page_button_text"),
+        heading = Text("Load", style=Style(name=("game_menu_label_text",)))
+        public_labels = (Text("Load", style=Style(name=("navigation_button_text",))),
+                         Text("{#quick_page}Quick", style=Style(name=("page_button_text",))),
                          Text("empty slot", style="slot_time_text"))
         date = Text("Monday, December 22 2026, 12:00", style="slot_time_text")
         for label in (*public_labels, overlapping_name, heading, date):
@@ -370,9 +376,9 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: JOB["id"] in server.panel.visible))
         captured = {job["source"] for job in server.panel.visible.values()}
         self.assertEqual(captured, {SOURCE, "Settling in.", "Hello,", "First.", "Temperance",
-                                    ": you save time.", "Load", "Quick", "empty slot"})
+                                    "you save time.", "Load", "Quick", "empty slot"})
         fixture = {"Hello,": "QA", "First.": "Longer first marker.", "Second.": "End marker.",
-                   "Temperance": "Patience", ": you save time.": ": time saved.",
+                   "Temperance": "Patience", "you save time.": "time saved.",
                    "Load": "Load marker", "Quick": "Quick marker", "empty slot": "Empty marker"}
         with patch("panel.google", side_effect=lambda source, language: fixture.get(source, TARGET)):
             server.panel.exchange(server.panel.visible, dict(id=1, action="language", value="ru"))
