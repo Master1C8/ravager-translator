@@ -260,6 +260,18 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(live.resolved_segments("Play [Ravager!t].", "Play Ravager.", store),
                          ["Play ", "Ravager", "."])
 
+    def test_gui_colors_preserve_markup_and_verify_the_exact_substitution(self):
+        store = SimpleNamespace(gui=SimpleNamespace(accent_color="#ff0000", stat_color="#808080"))
+        template = "{color=[gui.accent_color]}Temperance{/color}: {color=[gui.stat_color]}saves time{/color}."
+        resolved = "{color=#ff0000}Temperance{/color}: {color=#808080}saves time{/color}."
+        self.assertEqual(live.resolved_segments(template, resolved, store),
+                         ["", "{color=#ff0000}", "Temperance", "{/color}", ": ",
+                          "{color=#808080}", "saves time", "{/color}", "."])
+        self.assertIsNone(live.resolved_segments(template, resolved.replace("#808080", "#123456"), store))
+        self.assertIsNone(live.resolved_segments(template.replace("stat_color", "unknown"), resolved, store))
+        self.assertIsNone(live.resolved_segments("{color=[gui.accent_color]}[private]{/color}",
+                                                 "{color=#ff0000}Private{/color}", store))
+
     def test_exact_display_route_over_authenticated_transport(self):
         with tempfile.TemporaryDirectory() as temporary, create_server(ROOT, Path(temporary), 0, catalog=CATALOG) as server:
             served = threading.Thread(target=server.serve_forever, daemon=True)
@@ -275,7 +287,7 @@ class EngineTests(unittest.TestCase):
                 return Style(**vars(self))
 
         class Text:
-            def __init__(self, value=SOURCE, slow=False):
+            def __init__(self, value=SOURCE, slow=False, style=None):
                 self.text = [value]
                 self.text_parameter = [value]
                 self.mask = None
@@ -303,7 +315,8 @@ class EngineTests(unittest.TestCase):
             screens.add(name)
 
         renpy = SimpleNamespace(
-            store=SimpleNamespace(namepov="Private Name", persistent=SimpleNamespace(cpspt=0.5)),
+            store=SimpleNamespace(namepov="Private Name", persistent=SimpleNamespace(cpspt=0.5),
+                                  gui=SimpleNamespace(accent_color="#ff0000")),
             game=SimpleNamespace(preferences=SimpleNamespace(language=None)),
             character=SimpleNamespace(ADVCharacter=Character),
             text=SimpleNamespace(text=SimpleNamespace(Text=Text)),
@@ -329,23 +342,47 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(shown, [("vn_ravager_overlay", {"_transient": True})] * 2)
         interpolated = Text(Character().prefix_suffix("what", "", "Hello, [namepov]!", ""))
         unknown = Text(Character().prefix_suffix("what", "", "Consult [unverified].", ""))
+        choice = Text("{color=#ff0000}Temperance{/color}: you save time.", style="choice_button_text")
+        choice.text_parameter = ["{color=[gui.accent_color]}Temperance{/color}: you save time."]
+        choice.start = choice.end = None
         paused = Text(Character().prefix_suffix("what", "", "First.{w=[persistent.cpspt]} Second.", ""))
         paused.end = len("First.")
         self.assertEqual(paused.render(640, 100, 0, 0), "First.")
-        for original in (view, typed, interpolated, unknown, slow):
+        for original in (view, typed, interpolated, unknown, slow, choice):
             self.assertEqual(original.render(640, 100, 0, 0), original.text[0])
         screens.add("save")
-        save = Text("Private save label")
+        save = Text("Private save label", style="slot_name_text")
+        overlapping_name = Text("Load", style="slot_name_text")
+        public_labels = (Text("Load", style="navigation_button_text"),
+                         Text("{#quick_page}Quick", style="page_button_text"),
+                         Text("empty slot", style="slot_time_text"))
+        date = Text("Monday, December 22 2026, 12:00", style="slot_time_text")
+        for label in (*public_labels, overlapping_name, date):
+            self.assertEqual(label.render(640, 100, 0, 0), label.text[0])
         self.assertEqual(save.render(640, 100, 0, 0), "Private save label")
         screens.clear()
         callbacks[0]()
         self.assertTrue(wait_for(lambda: JOB["id"] in server.panel.visible))
         captured = {job["source"] for job in server.panel.visible.values()}
-        self.assertEqual(captured, {SOURCE, "Settling in.", "Hello,", "First."})
-        fixture = {"Hello,": "QA", "First.": "Longer first marker.", "Second.": "End marker."}
+        self.assertEqual(captured, {SOURCE, "Settling in.", "Hello,", "First.", "Temperance",
+                                    ": you save time.", "Load", "Quick", "empty slot"})
+        fixture = {"Hello,": "QA", "First.": "Longer first marker.", "Second.": "End marker.",
+                   "Temperance": "Patience", ": you save time.": ": time saved.",
+                   "Load": "Load marker", "Quick": "Quick marker", "empty slot": "Empty marker"}
         with patch("panel.google", side_effect=lambda source, language: fixture.get(source, TARGET)):
             server.panel.exchange(server.panel.visible, dict(id=1, action="language", value="ru"))
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], view) == TARGET))
+            self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], choice) ==
+                                     "{color=#ff0000}Patience{/color}: time saved."))
+            self.assertEqual(choice.text, ["{color=#ff0000}Temperance{/color}: you save time."])
+            screens.add("load")
+            for label, expected in zip(public_labels, ("Load marker", "{#quick_page}Quick marker", "Empty marker")):
+                self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], label) == expected))
+            self.assertEqual(overlapping_name.render(640, 100, 0, 0), "Load")
+            self.assertEqual(date.render(640, 100, 0, 0), date.text[0])
+            screens.add("savegameName")
+            self.assertEqual(public_labels[0].render(640, 100, 0, 0), "Load")
+            screens.clear()
             self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], interpolated) == "QA Private Name!"))
             view.style.prefix = "hover_"
             self.assertEqual(view.render(640, 100, 0, 0), TARGET)

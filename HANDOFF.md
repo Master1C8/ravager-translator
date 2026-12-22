@@ -45,3 +45,9 @@ The published 0.1.3 ZIPs were built from public source commit `5a3c930077b1ecec6
 | macOS | 201 | 92,851,987 | `3e318e510ff490acc221f76d6e9b0cb88ff72be1c4ae8c40c6fc3c856c26bb54` |
 
 The release evidence is in SiteForMods commit `d011a682e0a1255f5945fa36b9e71d84fe6d3b0a`. The public beta page renders both downloads. Display of the registered checksums and source links in the public evidence panel awaits an application deployment.
+
+## 0.1.4 choice and file-menu repair
+
+Ravager uses `gui.accent_color` and `gui.stat_color` inside Ren'Py color tags. The adapter recognizes only these known GUI substitutions and requires their literal resolved text to match before collecting a fragment. Public save/load navigation, headings, pagination labels, and empty-slot labels can be translated when their original style and text match. Save names, timestamps, editable page names, and input screens stay private. The display copy preserves the original color tags and button actions.
+
+The 31-test suite passed, including the authenticated loopback fixture for choice rendering, file-menu labels, and the overlapping case of a save named `Load`. The existing player session remains on 0.1.3. Verification of 0.1.4 in the native game screens is pending.

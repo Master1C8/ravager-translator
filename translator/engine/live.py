@@ -27,7 +27,7 @@ RTL = re.compile(r"[\u0590-\u08ff]+")
 # these and Ren'Py presentation tags on the original display, outside jobs.
 FORMAT = re.compile(
     r"({/?(?:b|i|u|s|plain|alt|noalt|color(?:=#[0-9a-fA-F]{3,8})?|size(?:=[+-]?\d+)?)}"
-    r"|{[#](?:goofy|sfw)}|{image=inline:side [A-Za-z0-9_ -]{1,80}}"
+    r"|{[#](?:goofy|sfw|auto_page|quick_page)}|{image=inline:side [A-Za-z0-9_ -]{1,80}}"
     r"|{(?:w|p|nw)(?:=\d+(?:\.\d+)?)?}|{fast})"
 )
 NAME_FIELDS = (
@@ -36,7 +36,17 @@ NAME_FIELDS = (
     "nameTrap", "nameWolfgirl", "namepov", "titlepov", "titlepovFangirl",
 )
 NAME_SUBSTITUTION = re.compile(r"\[(" + "|".join(NAME_FIELDS) + r")(?:!([tcuql]+))?\]")
+GUI_COLOR_SUBSTITUTION = re.compile(r"{color=\[gui\.(accent_color|stat_color)\]}")
 PRIVATE_SCREENS = ("save", "load", "file_slots", "savegameName", "input", "history")
+FILE_MENU_SCREENS = frozenset(("save", "load", "file_slots"))
+FILE_MENU_LABELS = {
+    "navigation_button_text": frozenset(("Start", "Status", "Save", "Load", "Options", "End Replay",
+                                          "Main Menu", "Gallery", "Achievements", "About", "Walkthrough", "Quit")),
+    "game_menu_label_text": frozenset(("Save", "Load")),
+    "return_button_text": frozenset(("Return",)),
+    "page_button_text": frozenset(("{#auto_page}Auto", "{#quick_page}Quick")),
+    "slot_time_text": frozenset(("empty slot",)),
+}
 
 
 def job_id(source):
@@ -59,6 +69,13 @@ def segments(source, names=(), template=None):
 
 
 def resolved_segments(template, resolved, store):
+    def resolve_color(match):
+        color = getattr(getattr(store, "gui", None), match[1], None)
+        if isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{3,8}", color):
+            return "{color=" + color + "}"
+        return match[0]
+
+    template = GUI_COLOR_SUBSTITUTION.sub(resolve_color, template)
     # Ravager interpolates a local timing preference inside its pause tag.
     # Match the engine's resolved numeric value and leave it inside the tag.
     pause = "{w=[persistent.cpspt]}"
@@ -333,17 +350,27 @@ def install(renpy):
         return
 
     text_class = renpy.text.text.Text
+    original_text_init = text_class.__init__
     original_render = text_class.render
     character_class = renpy.character.ADVCharacter
     original_prefix = character_class.prefix_suffix
     visible = weakref.WeakKeyDictionary()
     clones = weakref.WeakKeyDictionary()
+    file_menu_styles = weakref.WeakKeyDictionary()
     interpolated = OrderedDict()
     requests, responses = Queue(1), Queue(1)
     active, translations = {}, {}
     last_tick = last_rescan = 0.0
     last_success = time.monotonic()
     controls = NativeControls()
+
+    def text_init(text, *args, **kwargs):
+        original_text_init(text, *args, **kwargs)
+        # Ren'Py passes the named style into Text and then wraps it in a Style
+        # instance. Remember the original name for trusted menu labels only.
+        style = kwargs.get("style")
+        if type(text) is text_class and isinstance(style, str) and style in FILE_MENU_LABELS:
+            file_menu_styles[text] = style
 
     def prefix(character, thing, prefix_text, body, suffix):
         resolved = original_prefix(character, thing, prefix_text, body, suffix)
@@ -363,12 +390,16 @@ def install(renpy):
             return None
         if renpy.game.preferences.language not in (None, "english", "en"):
             return None
-        if any(renpy.get_screen(name) is not None for name in PRIVATE_SCREENS):
-            return None
         if (not text.text_parameter or len(text.text_parameter) != 1
                 or not isinstance(text.text_parameter[0], str)):
             return None
         source = text.text[0]
+        template = text.text_parameter[0]
+        private = [name for name in PRIVATE_SCREENS if renpy.get_screen(name) is not None]
+        if private and (any(name not in FILE_MENU_SCREENS for name in private)
+                        or source != template
+                        or source not in FILE_MENU_LABELS.get(file_menu_styles.get(text), ())):
+            return None
         start = text.start if text.start is not None else 0
         end = text.end if text.end is not None else len(source)
         if len(source) > 3000 or not 0 <= start <= end <= len(source):
@@ -376,7 +407,6 @@ def install(renpy):
         if source.startswith("{font=DejaVuSans.ttf}"):
             # Our own overlay uses this prefix deliberately.
             return None
-        template = text.text_parameter[0]
         names = private_names(renpy.store)
         if source in interpolated:
             parts = interpolated[source]
@@ -519,6 +549,7 @@ def install(renpy):
     renpy.vn_ravager_controls = controls
     renpy.config.interact_callbacks.append(show_panel)
     character_class.prefix_suffix = prefix
+    text_class.__init__ = text_init
     text_class.render = render
     renpy.config.periodic_callbacks.append(tick)
     threading.Thread(target=worker, name="vnrevival-translation", daemon=True).start()
