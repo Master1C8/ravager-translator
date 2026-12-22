@@ -82,3 +82,9 @@ The authenticated loopback regression reproduces the missing translation with a 
 The Russian translations for all eight reported captions were present in the Luna cache. Ren’Py creates native text buttons with `slow=None` and resolves that value from the style during render. The adapter now uses the same style rule when deciding whether a ready translation can be displayed immediately. The untranslated displayable still runs its first render to initialize the engine’s text state.
 
 The authenticated loopback test exercises the eight desktop captions and the compact Menu label, including newly created buttons with a ready helper response and no immediate disk-cache hit. It reproduced English on the first draw before the fix. Native verification of the packaged toolbar and its layout remains open.
+
+## 0.1.8 gameplay dialogue and toolbar fit
+
+At native 1280×720 geometry, the reported Russian toolbar captions and stock button padding measure about 798 pixels in the original Montserrat font, compared with 499 for the English labels. The original dialogue widget also gives the text 135 pixels below its top position, part of which is covered by the raised toolbar frame. The adapter measures the translated dialogue against the unobstructed height and reduces its display-copy font size when required. It measures the native toolbar row as a group and fits translated captions within the centered frame. The game still owns the buttons, padding, hit testing, and dialogue timing.
+
+The loopback renderer fixture checks the height and width bounds, caption completeness, and preservation of original font sizes. Native visual verification of the rebuilt archives remains open.

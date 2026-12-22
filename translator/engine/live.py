@@ -14,6 +14,9 @@ from urllib.request import ProxyHandler, Request, build_opener
 import weakref
 
 MAX_JOBS = 48
+QUICK_CAPTIONS = frozenset(("Back", "Skip", "Auto", "Status", "Save", "Load", "Options", "Hide", "Menu"))
+# The raised center of Ravager's 1280×720 toolbar starts near y=684.
+DIALOGUE_BOTTOM_RESERVE = 38
 NAME_GLYPHS = {
     code: chr(0xE001 + index) for index, code in enumerate(
         ("zh", "zh-TW", "ja", "ko", "th", "hi", "ar", "fa", "he"))
@@ -397,11 +400,16 @@ def install(renpy):
     text_class = renpy.text.text.Text
     original_text_init = text_class.__init__
     original_render = text_class.render
+    box_class = renpy.display.layout.MultiBox
+    original_box_render = box_class.render
     character_class = renpy.character.ADVCharacter
     original_prefix = character_class.prefix_suffix
     visible = weakref.WeakKeyDictionary()
     clones = weakref.WeakKeyDictionary()
-    file_menu_styles = weakref.WeakKeyDictionary()
+    text_styles = weakref.WeakKeyDictionary()
+    toolbar_sizes = weakref.WeakKeyDictionary()
+    toolbar_fits = weakref.WeakKeyDictionary()
+    dialogue_fits = weakref.WeakKeyDictionary()
     interpolated = OrderedDict()
     requests, responses = Queue(1), Queue(1)
     active, translations = {}, {}
@@ -413,11 +421,11 @@ def install(renpy):
     def text_init(text, *args, **kwargs):
         original_text_init(text, *args, **kwargs)
         # Ren'Py passes the named style into Text and then wraps it in a Style
-        # instance. Remember the original name for trusted menu labels only.
+        # instance. Remember the names used to recognize native controls.
         if type(text) is text_class:
             style = renpy.style.get_tuple_name(kwargs.get("style"))
-            if style and style[0] in FILE_MENU_LABELS:
-                file_menu_styles[text] = style[0]
+            if style and (style[0] in FILE_MENU_LABELS or style[0] == "quick_button_text"):
+                text_styles[text] = style[0]
 
     def prefix(character, thing, prefix_text, body, suffix):
         resolved = original_prefix(character, thing, prefix_text, body, suffix)
@@ -445,7 +453,7 @@ def install(renpy):
         private = [name for name in PRIVATE_SCREENS if renpy.get_screen(name) is not None]
         if private and (any(name not in FILE_MENU_SCREENS for name in private)
                         or source != template
-                        or source not in FILE_MENU_LABELS.get(file_menu_styles.get(text), ())):
+                        or source not in FILE_MENU_LABELS.get(text_styles.get(text), ())):
             return None
         start = text.start if text.start is not None else 0
         end = text.end if text.end is not None else len(source)
@@ -513,7 +521,7 @@ def install(renpy):
         if entry is None or entry[:3] != (translated, text.style, style_key):
             clone = copy(text)
             clone.style = translation_style(text.style, code)
-            if file_menu_styles.get(text) == "game_menu_label_text":
+            if text_styles.get(text) == "game_menu_label_text":
                 # The original decorative title font has no Cyrillic glyphs.
                 clone.style.font = "NotoSans-Medium.ttf"
             clone.text = [translated]
@@ -523,6 +531,92 @@ def install(renpy):
             entry = (translated, text.style, style_key, clone)
             clones[text] = entry
         return entry[3]
+
+    def set_size(text, size):
+        if text.style.size != size:
+            text.style.size = size
+            text.dirty = True
+
+    def fit_toolbar(box, width, height, at):
+        labels = [getattr(button, "_main", None) for button in box.children]
+        if not labels or any(label is None or text_styles.get(label) != "quick_button_text"
+                             or not label.text or label.text[0] not in QUICK_CAPTIONS for label in labels):
+            return
+        candidates = [translated_view(label) for label in labels]
+        shift = abs(box.style.xoffset or 0)
+        # Keep the row inside the center of the framed bar. The school-dream
+        # variant also shifts the row right and has less room at that edge.
+        limit = max(1, min(width // 2, width - 2 * shift - 16))
+        spacing = box.style.spacing or 0
+        gaps = (box.style.first_spacing if box.style.first_spacing is not None else spacing)
+        fixed_width = gaps + spacing * (len(labels) - 2) if len(labels) > 1 else 0
+        fixed_width += sum((button.style.left_padding or 0) + (button.style.right_padding or 0)
+                           + (button.style.left_margin or 0) + (button.style.right_margin or 0)
+                           for button in box.children)
+        displays = [candidate or label for label, candidate in zip(labels, candidates)]
+        key = (width, height, limit, fixed_width,
+               tuple((display.text[0], label.style.size, display.style.font, display.style.prefix)
+                     for label, display in zip(labels, displays)))
+        fit = toolbar_fits.get(box)
+        if fit is None or fit[0] != key:
+            sizes = tuple(label.style.size for label in labels)
+            reduction = 0
+            if any(candidates):
+                probes = [copy(display) for display in displays]
+                for probe in probes:
+                    probe.style = probe.style.copy()
+                    probe.slow = False
+                    probe.slow_done = None
+                    probe.dirty = True
+                for reduction in range(max(sizes)):
+                    used = fixed_width
+                    for probe, candidate, size in zip(probes, candidates, sizes):
+                        set_size(probe, max(1, size - reduction) if candidate is not None else size)
+                        used += original_render(probe, width, height, 0, at).get_size()[0]
+                    if used <= limit:
+                        break
+            fit = key, tuple(max(1, size - reduction) if candidate is not None else size
+                             for size, candidate in zip(sizes, candidates))
+            toolbar_fits[box] = fit
+        for label, size in zip(labels, fit[1]):
+            if toolbar_sizes.get(label, label.style.size) != size:
+                toolbar_sizes[label] = size
+                renpy.display.render.invalidate(label)
+
+    def render_box(box, width, height, st, at):
+        if box.default_layout == "horizontal":
+            previous_rtl = renpy.config.rtl
+            try:
+                if controls.current("language") in ("ar", "fa", "he"):
+                    renpy.config.rtl = True
+                fit_toolbar(box, width, height, at)
+            except (AttributeError, TypeError, ValueError):
+                pass
+            finally:
+                renpy.config.rtl = previous_rtl
+        return original_box_render(box, width, height, st, at)
+
+    def fit_dialogue(text, candidate, width, height, at):
+        # Only the actual gameplay dialogue widget has the fixed textbox.
+        y = text.style.ypos
+        if (text.start is None or type(y) is not int or y < 0
+                or renpy.get_widget("say", "what") is not text):
+            return None
+        store = renpy.store
+        box_height = min(height, store.gui.textbox_height)
+        toolbar_visible = getattr(store, "quick_menu", True) or getattr(store, "fInSchoolDream", False)
+        reserve = DIALOGUE_BOTTOM_RESERVE if toolbar_visible else 4
+        limit = max(1, box_height - y - (text.style.yoffset or 0) - reserve)
+        key = width, height, limit, text.style.size
+        if dialogue_fits.get(candidate) != key:
+            candidate.slow = False
+            for size in range(text.style.size, 0, -1):
+                set_size(candidate, size)
+                w, h = original_render(candidate, width, height, 0, at).get_size()
+                if w <= width and h <= limit:
+                    break
+            dialogue_fits[candidate] = key
+        return limit
 
     def render(text, width, height, st, at):
         candidate = None
@@ -538,6 +632,9 @@ def install(renpy):
                 try:
                     if controls.current("language") in ("ar", "fa", "he"):
                         renpy.config.rtl = True
+                    if text_styles.get(text) == "quick_button_text":
+                        set_size(candidate, toolbar_sizes.get(text, text.style.size))
+                    limit = fit_dialogue(text, candidate, width, height, at)
                     candidate.slow = bool(text.slow)
                     shown_time = st
                     if candidate.slow:
@@ -550,7 +647,14 @@ def install(renpy):
                                 original_render(candidate, width, height, 0, at)
                                 layout = candidate.get_layout()
                             shown_time = min(st / source_layout.max_time, 1) * layout.max_time
-                    return original_render(candidate, width, height, shown_time, at)
+                    result = original_render(candidate, width, height, shown_time, at)
+                    if limit is not None:
+                        w, h = result.get_size()
+                        if w > width or h > limit:
+                            scale = min(width / max(1, w), limit / max(1, h))
+                            result = renpy.display.motion.zoom_render(
+                                result, 0, 0, w, h, max(1, int(w * scale)), max(1, int(h * scale)), True)
+                    return result
                 except Exception:
                     clones.pop(text, None)
                 finally:
@@ -628,6 +732,7 @@ def install(renpy):
     character_class.prefix_suffix = prefix
     text_class.__init__ = text_init
     text_class.render = render
+    box_class.render = render_box
     renpy.config.periodic_callbacks.append(tick)
     replace_queue(requests, {"jobs": []})
     threading.Thread(target=worker, name="vnrevival-translation", daemon=True).start()

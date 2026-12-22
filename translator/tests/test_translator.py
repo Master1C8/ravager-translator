@@ -294,6 +294,10 @@ class EngineTests(unittest.TestCase):
                 return (style,)
             return getattr(style, "name", None)
 
+        class Rendered(str):
+            def get_size(self):
+                return self.size
+
         class Text:
             def __init__(self, value=SOURCE, slow=False, style=None):
                 self.text = [value]
@@ -304,7 +308,7 @@ class EngineTests(unittest.TestCase):
                 self.slow = slow
                 self.slow_clock = False
                 self.layout = None
-                self.style = Style(prefix="idle_", slow_cps=None,
+                self.style = Style(prefix="idle_", slow_cps=None, size=22, ypos=50, yoffset=0,
                                    font="anotherdanger.otf" if style_name(style) == ("game_menu_label_text",) else None)
 
             def render(self, width, height, st, at):
@@ -318,13 +322,32 @@ class EngineTests(unittest.TestCase):
                     if self.slow:
                         result = result[:int(st * 4)]
                 rendered_fonts[result] = self.style.font
-                return result
+                rendered = Rendered(result)
+                natural_width = len(result) * self.style.size * 0.6
+                rows = max(1, -(-natural_width // width))
+                rendered.size = (min(int(natural_width), width), int(rows * self.style.size * 1.4))
+                return rendered
 
             def get_layout(self):
                 return self.layout
 
         class Input(Text):
             pass
+
+        class Toolbar:
+            default_layout = "horizontal"
+            style = Style(spacing=0, first_spacing=None, xoffset=0)
+
+            def __init__(self, buttons):
+                self.children = [
+                    SimpleNamespace(_main=button, style=Style(left_padding=7, right_padding=7,
+                                                              left_margin=0, right_margin=0))
+                    for button in buttons
+                ]
+
+            def render(self, width, height, st, at):
+                captions = [child._main.render(width, height, st, at) for child in self.children]
+                return sum(caption.get_size()[0] + 14 for caption in captions), captions
 
         class Character:
             def prefix_suffix(self, _thing, before, body, after):
@@ -333,6 +356,7 @@ class EngineTests(unittest.TestCase):
 
         callbacks, interactions, shown = [], [], []
         screens = set()
+        say_widget = {}
 
         def show_screen(name, **kwargs):
             shown.append((name, kwargs))
@@ -341,16 +365,20 @@ class EngineTests(unittest.TestCase):
         renpy = SimpleNamespace(
             store=SimpleNamespace(namepov="Private Name", titlepovFangirl="Dragon",
                                   persistent=SimpleNamespace(cpspt=0.5),
-                                  gui=SimpleNamespace(accent_color="#ff0000")),
+                                  gui=SimpleNamespace(accent_color="#ff0000", textbox_height=185)),
             game=SimpleNamespace(preferences=SimpleNamespace(language=None)),
             character=SimpleNamespace(ADVCharacter=Character),
             text=SimpleNamespace(text=SimpleNamespace(Text=Text)),
+            display=SimpleNamespace(layout=SimpleNamespace(MultiBox=Toolbar),
+                                    render=SimpleNamespace(invalidate=lambda _widget: None)),
             style=SimpleNamespace(get_tuple_name=style_name),
             get_screen=lambda name: name if name in screens else None,
+            get_widget=lambda screen, name: say_widget.get((screen, name)),
             show_screen=show_screen,
             redraw=lambda *_args: None,
             restart_interaction=lambda: None,
-            config=SimpleNamespace(periodic_callbacks=callbacks, interact_callbacks=interactions, rtl=False),
+            config=SimpleNamespace(periodic_callbacks=callbacks, interact_callbacks=interactions,
+                                   rtl=False, screen_width=1280),
         )
         server.panel.cache_root = server.panel.bridge.data_dir / "display-cache"
         env = {"VN_RAVAGER_BRIDGE": server.origin + "/live/game", "VN_RAVAGER_TOKEN": server.auth_token,
@@ -379,8 +407,9 @@ class EngineTests(unittest.TestCase):
         paused.end = len(first_segment)
         private_pause = Text(Character().prefix_suffix(
             "what", "", "Private Name stays here.{w=[persistent.cpspt]} Keep waiting.", ""))
+        long_dialogue = Text("The linen is luxurious.")
         self.assertEqual(paused.render(640, 100, 0, 0), first_segment)
-        for original in (view, typed, interpolated, unknown, slow, choice, private_pause):
+        for original in (view, typed, interpolated, unknown, slow, choice, private_pause, long_dialogue):
             self.assertEqual(original.render(640, 100, 0, 0), original.text[0])
         quick_captions = {
             "Back": "Назад", "Skip": "Пропустить", "Auto": "Авто", "Status": "Статус",
@@ -391,6 +420,7 @@ class EngineTests(unittest.TestCase):
         def quick_button(label):
             button = Text(label, slow=None, style=Style(name=("quick_button_text",)))
             button.start = button.end = None
+            button.style.size = 18
             return button
 
         quick_buttons = {label: quick_button(label) for label in quick_captions}
@@ -412,10 +442,11 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: JOB["id"] in server.panel.visible))
         captured = {job["source"] for job in server.panel.visible.values()}
         self.assertEqual(captured, {SOURCE, "Settling in.", "Hello,", first_segment, "Temperance",
-                                    "you save time.", "Quick", "empty slot", *quick_captions})
+                                    "you save time.", "Quick", "empty slot", long_dialogue.text[0], *quick_captions})
+        long_translation = ("В комнате всё готово, и нужно внимательно осмотреть каждый угол. " * 4).strip()
         fixture = {**quick_captions, "Hello,": "QA", first_segment: "Longer first marker.",
                    second_segment: "End marker.", "Temperance": "Patience", "you save time.": "time saved.",
-                   "Quick": "Quick marker", "empty slot": "Empty marker"}
+                   "Quick": "Quick marker", "empty slot": "Empty marker", long_dialogue.text[0]: long_translation}
         hot = Text("Warm line.", slow=True)
         hot.slow_clock = True
         uid = live.job_id(hot.text[0])
@@ -439,6 +470,18 @@ class EngineTests(unittest.TestCase):
                     self.assertEqual(button.render(640, 100, 0, 0), expected)
                     self.assertEqual(button.text, [label])
                     self.assertFalse(button.slow)
+            desktop_labels = [label for label in quick_buttons if label != "Menu"]
+            toolbar = Toolbar([quick_buttons[label] for label in desktop_labels])
+            toolbar_width, captions = toolbar.render(1280, 720, 0, 0)
+            self.assertEqual(captions, [quick_captions[label] for label in desktop_labels])
+            self.assertLessEqual(toolbar_width, 640)
+            self.assertTrue(all(button.style.size == 18 for button in quick_buttons.values()))
+            say_widget["say", "what"] = long_dialogue
+            self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], long_dialogue) == long_translation))
+            dialogue = long_dialogue.render(744, 185, 0, 0)
+            self.assertEqual(dialogue, long_translation)
+            self.assertLessEqual(dialogue.get_size()[1], 97)
+            self.assertEqual(long_dialogue.style.size, 22)
             screens.add("load")
             for label, expected in zip(public_labels, ("Load marker", "{#quick_page}Quick marker", "Empty marker")):
                 self.assertTrue(wait_for(lambda: call_and_get(callbacks[0], label) == expected))
